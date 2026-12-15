@@ -39,19 +39,23 @@ As faixas são hipóteses de planejamento, sem incluir espera por acessos, revis
 - [x] Aplicar precedência dos pareceres. Separar saída inválida, erro de transporte e erro factual.
 - [x] Construir execução local por comando interno e exportação JSON. Completar as suítes de 24 e 12 casos.
 
-**Como verificar** — Executar `npm run evaluate -- examples/job-listings --case canada-only` para observar o empate. Remover `--case canada-only` para avaliar todos os anúncios. Usar `npm run evaluate -- examples/meeting-notes` para a segunda suíte. A [documentação do motor](evaluation.md) explica a contagem e a exportação. A seleção manual serve para inspecionar casos e ainda não implementa a política da Etapa 2.
+**Como verificar** — Executar `npm run evaluate -- examples/job-listings --case canada-only` para observar o empate. Remover `--case canada-only` para avaliar todos os anúncios. Usar `npm run evaluate -- examples/meeting-notes` para a segunda suíte. A [documentação do motor](evaluation.md) explica a contagem e a exportação. A seleção manual serve para inspecionar casos específicos.
 
 **Critério de saída** — Reproduzir o empate de 2/3 do [exemplo de aceitação](mvp.md#3-como-avaliar-uma-versão) com bloqueio pela regressão geográfica. Trocar a ordem dos casos não altera o parecer. O mesmo motor avalia a segunda suíte sem código por domínio.
 
 ### 2. Seleção e replay
 
-- [ ] Implementar seleção completa, por risco e aleatória para controle. Preservar os casos obrigatórios e registrar o motivo de cada inclusão.
-- [ ] Separar os dados disponíveis no planejamento das respostas usadas para medir a seleção.
-- [ ] Implementar replay offline, com parâmetros, IDs perdidos, cobertura, custo estimado e detecção de regressões.
+- [x] Implementar seleção completa, por risco e aleatória para controle. Preservar os casos obrigatórios e registrar o motivo de cada inclusão.
+- [x] Separar os dados disponíveis no planejamento das respostas usadas para medir a seleção.
+- [x] Implementar replay offline, com parâmetros, IDs perdidos, cobertura, custo estimado e detecção de regressões.
+
+**Como verificar** — Rodar `npm run check` para validar o [exemplo de dez casos](../tests/selection.test.ts). Usar `npm run benchmark` para reproduzir o [experimento com as duas suítes](selection.md). Com metade dos pares, a mediana da política por risco superou o controle em vagas e ficou abaixo dele em reuniões. Os dados são sintéticos.
 
 **Critério de saída** — O exemplo de 10 casos detecta 2 de 3 regressões usando 4 pares e indica o caso perdido. Repetir a mesma semente reproduz a seleção. Replay faz zero chamadas externas. Orçamento insuficiente para casos críticos interrompe o plano antes de gerar.
 
-**Demonstração A** — Em um terminal, mostrar duas versões com a mesma taxa de acerto e um erro crítico novo. Reduzir o orçamento e inspecionar o que a amostra deixou de cobrir.
+**Demonstração A** — Depois de observar o empate em `canada-only`, executar `npm run replay -- examples/job-listings --budget 17 --tag geography --tag currency --seed 42`. A política por risco mantém o bloqueio, mas perde as regressões de `europe-only` e `remote-argentina`.
+
+**Revisão do Marco A** — A demonstração local está completa. A próxima etapa pode reaproveitar o planejador e o motor de replay. Mantemos a faixa inicial de 9 a 13 horas para a Etapa 3, com atenção à autorização por projeto e à identificação confiável de execuções anteriores.
 
 ## Marco B · Entregar o fluxo inteiro com dados sintéticos
 

@@ -2,6 +2,19 @@ import { type Fixture, type Report, reportSchema, type Summary } from "@casediff
 import { compareCase } from "./compare.js";
 import { decide } from "./decision.js";
 
+export { historyFromReport, type Replay, replay } from "./replay.js";
+export {
+  createPlan,
+  type History,
+  InsufficientBudget,
+  type PlanningSuite,
+  type PlanOptions,
+  planningMetadata,
+  policyVersion,
+  type SelectionPlan,
+  type Strategy,
+} from "./selection.js";
+
 export interface EvaluationOptions {
   runId: string;
   caseIds?: readonly string[];

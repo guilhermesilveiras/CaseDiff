@@ -1,9 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { loadFixture } from "@casediff/adapters";
 import { evaluate } from "@casediff/core";
+import { output } from "./io.mjs";
 
 const usage = "Usage: npm run evaluate -- <directory> [--case ID ...] [--run-id ID] [--out FILE|-]";
 
@@ -70,17 +69,7 @@ async function main() {
     runId: values["run-id"] ?? randomUUID(),
     ...(values.case && { caseIds: values.case }),
   });
-  if (values.out !== undefined) {
-    const json = `${JSON.stringify(report, null, 2)}\n`;
-    if (values.out === "-") {
-      process.stdout.write(json);
-      return;
-    }
-    await mkdir(dirname(values.out), { recursive: true });
-    await writeFile(values.out, json, { flag: "wx" });
-    console.log(`Report: ${values.out}`);
-  }
-  printSummary(report);
+  await output(values.out, report, () => printSummary(report));
 }
 
 main().catch((error) => {

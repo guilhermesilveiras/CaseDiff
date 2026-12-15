@@ -40,7 +40,7 @@ function normalized(value: Scalar): Scalar {
   return typeof value === "string" ? value.trim() : value;
 }
 
-function classify(expected: Scalar, a: Scalar, b: Scalar): FieldResult["outcome"] {
+export function classify(expected: Scalar, a: Scalar, b: Scalar): FieldResult["outcome"] {
   const reference = normalized(expected);
   const correctA = normalized(a) === reference;
   const correctB = normalized(b) === reference;

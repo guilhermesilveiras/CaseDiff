@@ -8,6 +8,8 @@ An example directory contains two independent UTF-8 JSON files. The **suite** de
 
 For a worked example, open the [job listing suite](../examples/job-listings/suite.json), its [recordings](../examples/job-listings/recordings.json) and the [report for one selected case](report.example.json). An integration test regenerates the report and verifies every field.
 
+[Replay](selection.md) can consume a full report and an optional [cost file](costs.example.json). The [cost schema](../packages/contracts/src/costs.ts) identifies the suite, revision and run. Each entry in `pairMicrosUsd` covers both responses in millionths of a US dollar. A zero is a known free pair. A missing or null price makes any sum containing that pair unknown.
+
 Run `npm run examples -- examples/job-listings` from the repository root after installing dependencies. The checker accepts multiple directories and exits with a nonzero status if any fails. Running `npm run examples` checks every folder under `examples/`.
 
 ## Common fields

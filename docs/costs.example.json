@@ -1,0 +1,21 @@
+{
+  "formatVersion": 1,
+  "suiteId": "meeting-notes",
+  "revision": 2,
+  "runId": "fixture-r2",
+  "source": "SIMULATED",
+  "pairMicrosUsd": {
+    "handoff": 400,
+    "correction": 200,
+    "unscheduled": 100,
+    "reassigned": 300,
+    "two-dates": 250,
+    "reduced-scope": 200,
+    "no-deadline": 200,
+    "similar-names": 300,
+    "date-cancelled": 250,
+    "reverse-order": 200,
+    "spacing": 100,
+    "draft-count": 100
+  }
+}

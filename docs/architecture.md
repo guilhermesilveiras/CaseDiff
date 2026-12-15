@@ -2,7 +2,7 @@
 
 [Início](../README.md) · [MVP e regras de avaliação](mvp.md) · [Roadmap](roadmap.md)
 
-**Status da Etapa 1** — Os [contratos e a leitura local](contracts.md) alimentam o [motor de comparação](evaluation.md). O motor recebe as respostas gravadas e calcula o parecer sem acessar serviços externos. As seções de API, execução assíncrona e nuvem descrevem etapas futuras.
+**Status da Etapa 2** — Os [contratos e a leitura local](contracts.md) alimentam o [motor de comparação](evaluation.md). O [planejador](selection.md) recebe apenas metadados da suíte, parâmetros e um histórico opcional. Depois de fixar os planos, o replay lê os resultados completos e mede as regressões perdidas. As seções de API, execução assíncrona e nuvem descrevem etapas futuras.
 
 ## 1. Visão do sistema
 
@@ -36,19 +36,20 @@ flowchart TB
 
 O [Firebase Hosting pode encaminhar HTTPS para o Cloud Run](https://firebase.google.com/docs/hosting/cloud-run). A rota `/api/**` precede a regra de navegação do Flutter. A resposta de criação será `202 Accepted`, com ID e URL do status. O painel consulta o status a cada três segundos enquanto estiver visível, reduz a frequência em caso de erro e para no estado final. Os detalhes são carregados sob demanda.
 
-### Limites internos propostos
+### Limites internos
 
-| Caminho futuro | Conteúdo |
+| Caminho | Conteúdo |
 | --- | --- |
 | `apps/web` | Flutter, navegação, autenticação e cliente HTTP |
 | `apps/api` | Rotas Fastify, validação de acesso e OpenAPI |
 | `apps/functions` | Gatilhos, consumidores e reconciliação agendada |
 | `packages/core` | Comparação, política de seleção, parecer e replay. Funções puras sem Firebase ou LLM. |
 | `packages/contracts` | Esquemas JSON versionados, validação de requisições e respostas |
-| `packages/adapters` | Firestore, fila, simulador e Gemini por interfaces pequenas |
+| `packages/adapters` | Leitura de arquivos hoje. Integrações futuras com Firestore, fila, simulador e Gemini |
+| `scripts` | Comandos de avaliação, planejamento, replay e experimento local |
 | `examples` | Suítes sintéticas e respostas congeladas de teste |
 
-As pastas acima descrevem a implementação futura. O núcleo recebe valores e devolve resultados. A API e as funções compartilham as mesmas regras, com versão registrada. O Flutter consome o contrato HTTP.
+Os pacotes locais, os scripts e os exemplos já funcionam. O núcleo recebe valores e devolve resultados. Nas próximas etapas, a API e as funções vão compartilhar essas regras versionadas e o Flutter vai consumir o contrato HTTP.
 
 ## 2. Um ciclo de execução
 

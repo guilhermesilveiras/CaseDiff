@@ -16,6 +16,9 @@
     "test": "vitest run",
     "examples": "npm run build && node scripts/check-examples.mjs",
     "evaluate": "npm run build && node scripts/evaluate.mjs",
+    "plan": "npm run build && node scripts/selection.mjs plan",
+    "replay": "npm run build && node scripts/selection.mjs replay",
+    "benchmark": "npm run build && node scripts/benchmark.mjs",
     "check": "npm run lint && npm test && node scripts/check-examples.mjs"
   },
   "devDependencies": {

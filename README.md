@@ -4,7 +4,7 @@
 
 Which test cases should you run when a full evaluation is expensive? How many regressions would that choice miss?
 
-**Stage 1 · Local regression detection.** Compare recorded A/B responses against a labeled reference. Inspect each field, identify critical errors and export a JSON report. The data is synthetic. No model credentials or cloud deployment are required.
+**Stage 2 · Budgeted test selection and offline replay.** Compare recorded A/B responses against labeled examples, choose cases under a call limit and see exactly which regressions a smaller run would miss. Both examples use synthetic data and run locally without model credentials.
 
 ## Try the examples
 
@@ -16,6 +16,29 @@ npm run evaluate -- examples/job-listings --case canada-only --run-id example-se
 ```
 
 Both versions score **2/3**. Version B fixes the currency but incorrectly marks a Canada-only role as open worldwide. Because eligibility is critical, the verdict is **BLOCK**. Inspect the [generated report](docs/report.example.json).
+
+### What happens with only 17 calls?
+
+Each case needs two calls, one per prompt. Preview the eight pairs that fit, then replay the plan against all 24 recorded pairs.
+
+```sh
+npm run plan -- examples/job-listings --budget 17 --tag geography --tag currency --seed 42
+npm run replay -- examples/job-listings --budget 17 --tag geography --tag currency --seed 42
+npm run benchmark
+```
+
+Both strategies keep the four mandatory cases. Risk-based selection catches **3 of 5** regressed cases and misses `europe-only` and `remote-argentina`. The random control catches **2 of 5** and also misses `brazil-only`. Both verdicts are BLOCK. Replay makes zero new model calls.
+
+At **half the full budget**, the direction changes across datasets. Each cell shows the median number of regressed cases detected across seeds 1–20.
+
+| Synthetic suite | Pairs selected | Risk | Random control |
+| --- | ---: | ---: | ---: |
+| Job Listings | 12/24 | 4/5 | 3/5 |
+| Meeting Notes | 6/12 | 1/3 | 2/3 |
+
+The meeting tags missed two kinds of failure. See the [selection algorithm, missed cases and full experiment](docs/selection.md) for the explanation and reproducible commands.
+
+### Evaluate all cases
 
 To evaluate the complete suites and export one report, run
 
@@ -52,10 +75,6 @@ The examples deliberately contain mistakes. One meeting can contain multiple reg
 
 The [contracts](packages/contracts/src/index.ts) define the versioned data formats. The [file adapter](packages/adapters/src/index.ts) reads bounded UTF-8 documents. The [evaluation engine](packages/core/src/index.ts) consumes the validated input without touching files, clocks or external services.
 
-## Next experiment
-
-Stage 2 will introduce **replay**. It will simulate smaller test budgets against saved results, compare risk-based and random selection at the same budget, and list the regressions each strategy missed.
-
 ## Planned architecture
 
 ```mermaid
@@ -78,6 +97,7 @@ Only the local TypeScript engine and file-based workflow are implemented. Live m
 | --- | --- |
 | [Data contracts v1](docs/contracts.md) | How to write a suite, record responses and read validation errors |
 | [Evaluation engine](docs/evaluation.md) | How scores, missing evidence and release verdicts work |
+| [Test selection and replay](docs/selection.md) | How each case earns a slot and how to reproduce the experiment |
 | [MVP scope and evaluation protocol](docs/mvp.md) | What counts as a regression, how selection works and what qualifies for release |
 | [System architecture](docs/architecture.md) | Service boundaries, data model, API, failure handling and access control |
 | [Development roadmap](docs/roadmap.md) | Delivery order, estimates, exit criteria and the first demo |

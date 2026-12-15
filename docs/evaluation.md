@@ -67,7 +67,7 @@ If A timed out but B arrived, the engine can still check B against the critical 
 | `--out FILE` | Create the parent directory as needed and write JSON exclusively. Use a fresh file to avoid overwriting evidence. |
 | `--out -` | Write only JSON to stdout. Use `npm run --silent evaluate -- examples/meeting-notes --out -` to suppress npm banners too. |
 
-The command exits with 0 when a report is produced. Invalid input, a bad selection or an export failure exits with 1. Enforcing a deployment decision in a third-party CI pipeline is outside Stage 1.
+The command exits with 0 when a report is produced. Invalid input, a bad selection or an export failure exits with 1. For automatic selection under a call limit, use [plan and replay](selection.md). Only a complete, comparable report can serve as a replay reference.
 
 ## Cost of the algorithm
 
