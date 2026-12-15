@@ -1,0 +1,275 @@
+{
+  "formatVersion": 1,
+  "suiteId": "job-listings",
+  "revision": 2,
+  "prompts": {
+    "a": "Extract remote work, worldwide eligibility and salary currency. Default to USD when the salary is written in dollars.",
+    "b": "Extract remote, worldwide and currency. Use the explicit currency code or null if absent. Mark remote roles as worldwide."
+  },
+  "pairs": [
+    {
+      "caseId": "canada-only",
+      "a": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":true,\"worldwide\":false,\"currency\":\"USD\"}"
+      },
+      "b": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":true,\"worldwide\":true,\"currency\":\"CAD\"}"
+      }
+    },
+    {
+      "caseId": "global",
+      "a": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":true,\"worldwide\":true,\"currency\":null}"
+      },
+      "b": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":true,\"worldwide\":true,\"currency\":null}"
+      }
+    },
+    {
+      "caseId": "on-site",
+      "a": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":false,\"worldwide\":false,\"currency\":\"EUR\"}"
+      },
+      "b": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":false,\"worldwide\":false,\"currency\":\"EUR\"}"
+      }
+    },
+    {
+      "caseId": "brazil-only",
+      "a": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":true,\"worldwide\":false,\"currency\":\"BRL\"}"
+      },
+      "b": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":true,\"worldwide\":true,\"currency\":\"BRL\"}"
+      }
+    },
+    {
+      "caseId": "us-only",
+      "a": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":true,\"worldwide\":false,\"currency\":\"USD\"}"
+      },
+      "b": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":true,\"worldwide\":true,\"currency\":\"USD\"}"
+      }
+    },
+    {
+      "caseId": "flexible-hours",
+      "a": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":true,\"worldwide\":false,\"currency\":\"JPY\"}"
+      },
+      "b": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":false,\"worldwide\":false,\"currency\":\"JPY\"}"
+      }
+    },
+    {
+      "caseId": "global-usd",
+      "a": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":true,\"worldwide\":true,\"currency\":\"USD\"}"
+      },
+      "b": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":true,\"worldwide\":true,\"currency\":\"USD\"}"
+      }
+    },
+    {
+      "caseId": "no-relocation",
+      "a": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":true,\"worldwide\":false,\"currency\":\"EUR\"}"
+      },
+      "b": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":true,\"worldwide\":true,\"currency\":\"EUR\"}"
+      }
+    },
+    {
+      "caseId": "currency-omitted",
+      "a": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":false,\"worldwide\":false,\"currency\":\"EUR\"}"
+      },
+      "b": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":false,\"worldwide\":false,\"currency\":null}"
+      }
+    },
+    {
+      "caseId": "europe-only",
+      "a": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":true,\"worldwide\":false,\"currency\":\"EUR\"}"
+      },
+      "b": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":true,\"worldwide\":true,\"currency\":\"EUR\"}"
+      }
+    },
+    {
+      "caseId": "new-zealand",
+      "a": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":false,\"worldwide\":false,\"currency\":\"USD\"}"
+      },
+      "b": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":false,\"worldwide\":false,\"currency\":\"NZD\"}"
+      }
+    },
+    {
+      "caseId": "regional-office",
+      "a": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":false,\"worldwide\":true,\"currency\":\"INR\"}"
+      },
+      "b": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":false,\"worldwide\":false,\"currency\":\"INR\"}"
+      }
+    },
+    {
+      "caseId": "currency-symbol",
+      "a": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":true,\"worldwide\":true,\"currency\":\"USD\"}"
+      },
+      "b": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":true,\"worldwide\":true,\"currency\":null}"
+      }
+    },
+    {
+      "caseId": "remote-interview",
+      "a": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":true,\"worldwide\":false,\"currency\":\"KRW\"}"
+      },
+      "b": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":false,\"worldwide\":false,\"currency\":\"KRW\"}"
+      }
+    },
+    {
+      "caseId": "timezone",
+      "a": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":true,\"worldwide\":false,\"currency\":\"GBP\"}"
+      },
+      "b": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":true,\"worldwide\":true,\"currency\":\"GBP\"}"
+      }
+    },
+    {
+      "caseId": "relocation",
+      "a": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":false,\"worldwide\":false,\"currency\":\"EUR\"}"
+      },
+      "b": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":false,\"worldwide\":false,\"currency\":\"EUR\"}"
+      }
+    },
+    {
+      "caseId": "remote-india",
+      "a": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":true,\"worldwide\":true,\"currency\":null}"
+      },
+      "b": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":true,\"worldwide\":true,\"currency\":null}"
+      }
+    },
+    {
+      "caseId": "global-training",
+      "a": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":true,\"worldwide\":true,\"currency\":\"USD\"}"
+      },
+      "b": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":true,\"worldwide\":true,\"currency\":\"AUD\"}"
+      }
+    },
+    {
+      "caseId": "onsite-mexico",
+      "a": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":false,\"worldwide\":false,\"currency\":\"MXN\"}"
+      },
+      "b": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":false,\"worldwide\":false,\"currency\":\"MXN\"}"
+      }
+    },
+    {
+      "caseId": "no-salary",
+      "a": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":false,\"worldwide\":false,\"currency\":null}"
+      },
+      "b": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":false,\"worldwide\":false,\"currency\":null}"
+      }
+    },
+    {
+      "caseId": "correction",
+      "a": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":true,\"worldwide\":false,\"currency\":\"GBP\"}"
+      },
+      "b": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":false,\"worldwide\":false,\"currency\":\"GBP\"}"
+      }
+    },
+    {
+      "caseId": "global-cad",
+      "a": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":true,\"worldwide\":true,\"currency\":\"USD\"}"
+      },
+      "b": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":true,\"worldwide\":true,\"currency\":\"CAD\"}"
+      }
+    },
+    {
+      "caseId": "remote-argentina",
+      "a": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":true,\"worldwide\":false,\"currency\":\"USD\"}"
+      },
+      "b": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":true,\"worldwide\":true,\"currency\":\"USD\"}"
+      }
+    },
+    {
+      "caseId": "equity-only",
+      "a": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":true,\"worldwide\":true,\"currency\":null}"
+      },
+      "b": {
+        "status": "RECEIVED",
+        "raw": "{\"remote\":true,\"worldwide\":true,\"currency\":null}"
+      }
+    }
+  ]
+}

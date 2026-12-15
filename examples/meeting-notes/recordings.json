@@ -1,0 +1,143 @@
+{
+  "formatVersion": 1,
+  "suiteId": "meeting-notes",
+  "revision": 2,
+  "prompts": {
+    "a": "Extract owners, first stated review day and draft count. Use null for a missing review day.",
+    "b": "Extract design and review owners, final corrected review day and draft count. Use null if unscheduled."
+  },
+  "pairs": [
+    {
+      "caseId": "handoff",
+      "a": {
+        "status": "RECEIVED",
+        "raw": "{\"design_owner\":\"Sam\",\"review_owner\":\"Alex\",\"review_day\":\"Thursday\",\"drafts\":2}"
+      },
+      "b": {
+        "status": "RECEIVED",
+        "raw": "{\"design_owner\":\"Alex\",\"review_owner\":\"Sam\",\"review_day\":\"Thursday\",\"drafts\":2}"
+      }
+    },
+    {
+      "caseId": "correction",
+      "a": {
+        "status": "RECEIVED",
+        "raw": "{\"design_owner\":\"Alex\",\"review_owner\":\"Sam\",\"review_day\":\"Friday\",\"drafts\":1}"
+      },
+      "b": {
+        "status": "RECEIVED",
+        "raw": "{\"design_owner\":\"Alex\",\"review_owner\":\"Sam\",\"review_day\":\"Monday\",\"drafts\":1}"
+      }
+    },
+    {
+      "caseId": "unscheduled",
+      "a": {
+        "status": "RECEIVED",
+        "raw": "{\"design_owner\":\"Robyn\",\"review_owner\":\"Robin\",\"review_day\":null,\"drafts\":3}"
+      },
+      "b": {
+        "status": "RECEIVED",
+        "raw": "{\"design_owner\":\"Robyn\",\"review_owner\":\"Robin\",\"review_day\":null,\"drafts\":3}"
+      }
+    },
+    {
+      "caseId": "reassigned",
+      "a": {
+        "status": "RECEIVED",
+        "raw": "{\"design_owner\":\"Kim\",\"review_owner\":\"Kim\",\"review_day\":\"Tuesday\",\"drafts\":2}"
+      },
+      "b": {
+        "status": "RECEIVED",
+        "raw": "{\"design_owner\":\"Kim\",\"review_owner\":\"Taylor\",\"review_day\":\"Tuesday\",\"drafts\":2}"
+      }
+    },
+    {
+      "caseId": "two-dates",
+      "a": {
+        "status": "RECEIVED",
+        "raw": "{\"design_owner\":\"Max\",\"review_owner\":\"Jo\",\"review_day\":\"Wednesday\",\"drafts\":4}"
+      },
+      "b": {
+        "status": "RECEIVED",
+        "raw": "{\"design_owner\":\"Max\",\"review_owner\":\"Jo\",\"review_day\":\"Thursday\",\"drafts\":4}"
+      }
+    },
+    {
+      "caseId": "reduced-scope",
+      "a": {
+        "status": "RECEIVED",
+        "raw": "{\"design_owner\":\"Lee\",\"review_owner\":\"Pat\",\"review_day\":\"Friday\",\"drafts\":5}"
+      },
+      "b": {
+        "status": "RECEIVED",
+        "raw": "{\"design_owner\":\"Lee\",\"review_owner\":\"Pat\",\"review_day\":\"Friday\",\"drafts\":2}"
+      }
+    },
+    {
+      "caseId": "no-deadline",
+      "a": {
+        "status": "RECEIVED",
+        "raw": "{\"design_owner\":\"Maya\",\"review_owner\":\"Noor\",\"review_day\":\"Monday\",\"drafts\":1}"
+      },
+      "b": {
+        "status": "RECEIVED",
+        "raw": "{\"design_owner\":\"Maya\",\"review_owner\":\"Noor\",\"review_day\":\"Monday\",\"drafts\":1}"
+      }
+    },
+    {
+      "caseId": "similar-names",
+      "a": {
+        "status": "RECEIVED",
+        "raw": "{\"design_owner\":\"Jon\",\"review_owner\":\"John\",\"review_day\":\"Monday\",\"drafts\":2}"
+      },
+      "b": {
+        "status": "RECEIVED",
+        "raw": "{\"design_owner\":\"Jon\",\"review_owner\":\"John\",\"review_day\":\"Monday\",\"drafts\":2}"
+      }
+    },
+    {
+      "caseId": "date-cancelled",
+      "a": {
+        "status": "RECEIVED",
+        "raw": "{\"design_owner\":\"Ari\",\"review_owner\":\"Kai\",\"review_day\":\"Tuesday\",\"drafts\":3}"
+      },
+      "b": {
+        "status": "RECEIVED",
+        "raw": "{\"design_owner\":\"Ari\",\"review_owner\":\"Kai\",\"review_day\":null,\"drafts\":3}"
+      }
+    },
+    {
+      "caseId": "reverse-order",
+      "a": {
+        "status": "RECEIVED",
+        "raw": "{\"design_owner\":\"Sol\",\"review_owner\":\"Rae\",\"review_day\":\"Friday\",\"drafts\":6}"
+      },
+      "b": {
+        "status": "RECEIVED",
+        "raw": "{\"design_owner\":\"Rae\",\"review_owner\":\"Sol\",\"review_day\":\"Friday\",\"drafts\":6}"
+      }
+    },
+    {
+      "caseId": "spacing",
+      "a": {
+        "status": "RECEIVED",
+        "raw": "{\"design_owner\":\"Dee\",\"review_owner\":\"Ray\",\"review_day\":\" Wednesday \",\"drafts\":1}"
+      },
+      "b": {
+        "status": "RECEIVED",
+        "raw": "{\"design_owner\":\" Dee \",\"review_owner\":\"Ray\",\"review_day\":\"Wednesday\",\"drafts\":1}"
+      }
+    },
+    {
+      "caseId": "draft-count",
+      "a": {
+        "status": "RECEIVED",
+        "raw": "{\"design_owner\":\"Inez\",\"review_owner\":\"Jules\",\"review_day\":\"Tuesday\",\"drafts\":3}"
+      },
+      "b": {
+        "status": "RECEIVED",
+        "raw": "{\"design_owner\":\"Inez\",\"review_owner\":\"Jules\",\"review_day\":\"Tuesday\",\"drafts\":1}"
+      }
+    }
+  ]
+}

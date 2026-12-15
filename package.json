@@ -1,0 +1,28 @@
+{
+  "name": "casediff",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": "^22.11.0 || >=24"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "lint": "biome check .",
+    "format": "biome format --write .",
+    "pretest": "npm run build",
+    "test": "vitest run",
+    "examples": "npm run build && node scripts/check-examples.mjs",
+    "evaluate": "npm run build && node scripts/evaluate.mjs",
+    "check": "npm run lint && npm test && node scripts/check-examples.mjs"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@types/node": "22.20.8",
+    "typescript": "6.0.3",
+    "vite": "6.4.6",
+    "vitest": "4.1.12"
+  }
+}

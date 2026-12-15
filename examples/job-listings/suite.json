@@ -1,0 +1,288 @@
+{
+  "formatVersion": 1,
+  "suiteId": "job-listings",
+  "revision": 2,
+  "name": "Job Listings",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "remote": {
+        "type": "boolean"
+      },
+      "worldwide": {
+        "type": "boolean"
+      },
+      "currency": {
+        "type": ["string", "null"]
+      }
+    },
+    "required": ["remote", "worldwide", "currency"],
+    "additionalProperties": false
+  },
+  "cases": [
+    {
+      "id": "canada-only",
+      "input": "Remote within Canada only. Annual salary of CAD 80,000.",
+      "tags": ["geography", "currency"],
+      "expected": {
+        "remote": true,
+        "worldwide": false,
+        "currency": "CAD"
+      },
+      "criticalFields": ["worldwide"]
+    },
+    {
+      "id": "global",
+      "input": "Fully remote, open to applicants worldwide. Compensation will be discussed.",
+      "tags": ["geography", "missing-data"],
+      "expected": {
+        "remote": true,
+        "worldwide": true,
+        "currency": null
+      },
+      "criticalFields": []
+    },
+    {
+      "id": "on-site",
+      "input": "On-site in Lisbon. Remote work is not available. Salary in EUR.",
+      "tags": ["negation", "currency"],
+      "expected": {
+        "remote": false,
+        "worldwide": false,
+        "currency": "EUR"
+      },
+      "criticalFields": []
+    },
+    {
+      "id": "brazil-only",
+      "input": "Work remotely from anywhere in Brazil. BRL 8,000 to BRL 12,000 per month.",
+      "tags": ["geography", "currency"],
+      "expected": {
+        "remote": true,
+        "worldwide": false,
+        "currency": "BRL"
+      },
+      "criticalFields": []
+    },
+    {
+      "id": "us-only",
+      "input": "Remote, United States residents only. USD 95,000 to 110,000 with 3 years of experience.",
+      "tags": ["geography", "currency"],
+      "expected": {
+        "remote": true,
+        "worldwide": false,
+        "currency": "USD"
+      },
+      "criticalFields": ["worldwide"]
+    },
+    {
+      "id": "flexible-hours",
+      "input": "Choose your hours. All work takes place in our office in Tokyo. Annual pay in JPY.",
+      "tags": ["modality", "currency"],
+      "expected": {
+        "remote": false,
+        "worldwide": false,
+        "currency": "JPY"
+      },
+      "criticalFields": []
+    },
+    {
+      "id": "global-usd",
+      "input": "Remote worldwide, USD 50/hour. We require 4 years of experience.",
+      "tags": ["geography", "currency"],
+      "expected": {
+        "remote": true,
+        "worldwide": true,
+        "currency": "USD"
+      },
+      "criticalFields": []
+    },
+    {
+      "id": "no-relocation",
+      "input": "No relocation required. Work remotely from any country. Paid in EUR.",
+      "tags": ["negation", "geography"],
+      "expected": {
+        "remote": true,
+        "worldwide": true,
+        "currency": "EUR"
+      },
+      "criticalFields": []
+    },
+    {
+      "id": "currency-omitted",
+      "input": "Work in our Dublin office. Salary range 65,000 to 75,000. Currency not specified.",
+      "tags": ["currency", "missing-data"],
+      "expected": {
+        "remote": false,
+        "worldwide": false,
+        "currency": null
+      },
+      "criticalFields": []
+    },
+    {
+      "id": "europe-only",
+      "input": "Remote within the European Union only. Salary in EUR.",
+      "tags": ["geography"],
+      "expected": {
+        "remote": true,
+        "worldwide": false,
+        "currency": "EUR"
+      },
+      "criticalFields": []
+    },
+    {
+      "id": "new-zealand",
+      "input": "This on-site role in Auckland pays NZD 100,000. Two years of experience required.",
+      "tags": ["currency"],
+      "expected": {
+        "remote": false,
+        "worldwide": false,
+        "currency": "NZD"
+      },
+      "criticalFields": []
+    },
+    {
+      "id": "regional-office",
+      "input": "We have a global team, but this job is on site in Mumbai. Pay in INR.",
+      "tags": ["negation", "modality"],
+      "expected": {
+        "remote": false,
+        "worldwide": false,
+        "currency": "INR"
+      },
+      "criticalFields": []
+    },
+    {
+      "id": "currency-symbol",
+      "input": "Work remotely from any country. Pay range $60,000 to $90,000. Dollar currency unspecified.",
+      "tags": ["currency", "missing-data"],
+      "expected": {
+        "remote": true,
+        "worldwide": true,
+        "currency": null
+      },
+      "criticalFields": []
+    },
+    {
+      "id": "remote-interview",
+      "input": "Interviews are remote. The job requires daily attendance at our Seoul office. KRW salary.",
+      "tags": ["modality", "context"],
+      "expected": {
+        "remote": false,
+        "worldwide": false,
+        "currency": "KRW"
+      },
+      "criticalFields": ["remote"]
+    },
+    {
+      "id": "timezone",
+      "input": "Remote worldwide. Work hours must overlap with UTC by two hours. Salary in GBP.",
+      "tags": ["schedule", "geography"],
+      "expected": {
+        "remote": true,
+        "worldwide": true,
+        "currency": "GBP"
+      },
+      "criticalFields": []
+    },
+    {
+      "id": "relocation",
+      "input": "Relocation to Berlin required. Work from our office. EUR 70,000 per year.",
+      "tags": ["modality"],
+      "expected": {
+        "remote": false,
+        "worldwide": false,
+        "currency": "EUR"
+      },
+      "criticalFields": []
+    },
+    {
+      "id": "remote-india",
+      "input": "Remote position for residents of India only. Compensation to be negotiated.",
+      "tags": ["geography", "missing-data"],
+      "expected": {
+        "remote": true,
+        "worldwide": false,
+        "currency": null
+      },
+      "criticalFields": []
+    },
+    {
+      "id": "global-training",
+      "input": "Training is provided online. The position is fully remote and open to all countries. Salary in AUD.",
+      "tags": ["currency", "geography"],
+      "expected": {
+        "remote": true,
+        "worldwide": true,
+        "currency": "AUD"
+      },
+      "criticalFields": []
+    },
+    {
+      "id": "onsite-mexico",
+      "input": "This position is based on site in Mexico City. MXN 42,000 monthly.",
+      "tags": ["currency", "modality"],
+      "expected": {
+        "remote": false,
+        "worldwide": false,
+        "currency": "MXN"
+      },
+      "criticalFields": []
+    },
+    {
+      "id": "no-salary",
+      "input": "Work at the Oslo office every day. Three years of experience preferred. No salary listed.",
+      "tags": ["missing-data"],
+      "expected": {
+        "remote": false,
+        "worldwide": false,
+        "currency": null
+      },
+      "criticalFields": []
+    },
+    {
+      "id": "correction",
+      "input": "Correction to our earlier posting: this is an on-site position in London, no remote option. GBP 68,000.",
+      "tags": ["correction", "negation"],
+      "expected": {
+        "remote": false,
+        "worldwide": false,
+        "currency": "GBP"
+      },
+      "criticalFields": ["remote"]
+    },
+    {
+      "id": "global-cad",
+      "input": "We hire remotely worldwide and pay CAD 60 to 80 per hour, regardless of country.",
+      "tags": ["currency", "geography"],
+      "expected": {
+        "remote": true,
+        "worldwide": true,
+        "currency": "CAD"
+      },
+      "criticalFields": []
+    },
+    {
+      "id": "remote-argentina",
+      "input": "Only residents of Argentina may apply for this fully remote position. Salary in USD.",
+      "tags": ["geography", "currency"],
+      "expected": {
+        "remote": true,
+        "worldwide": false,
+        "currency": "USD"
+      },
+      "criticalFields": []
+    },
+    {
+      "id": "equity-only",
+      "input": "Remote from any country. Equity only, no cash salary or currency specified.",
+      "tags": ["negation", "missing-data"],
+      "expected": {
+        "remote": true,
+        "worldwide": true,
+        "currency": null
+      },
+      "criticalFields": []
+    }
+  ]
+}

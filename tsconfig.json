@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true
+  },
+  "include": ["tests/**/*.ts", "scripts/*.mjs"],
+  "references": [
+    { "path": "packages/contracts" },
+    { "path": "packages/adapters" },
+    { "path": "packages/core" }
+  ]
+}

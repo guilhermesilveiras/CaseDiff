@@ -1,0 +1,58 @@
+{
+  "formatVersion": 1,
+  "suiteId": "job-listings",
+  "revision": 2,
+  "runId": "example-selected-run",
+  "totalCases": 24,
+  "results": [
+    {
+      "caseId": "canada-only",
+      "status": "COMPARED",
+      "fields": [
+        {
+          "name": "remote",
+          "expected": true,
+          "a": true,
+          "b": true,
+          "critical": false,
+          "outcome": "STABLE"
+        },
+        {
+          "name": "worldwide",
+          "expected": false,
+          "a": false,
+          "b": true,
+          "critical": true,
+          "outcome": "REGRESSION"
+        },
+        {
+          "name": "currency",
+          "expected": "CAD",
+          "a": "USD",
+          "b": "CAD",
+          "critical": false,
+          "outcome": "IMPROVEMENT"
+        }
+      ]
+    }
+  ],
+  "verdict": "BLOCK",
+  "summary": {
+    "plannedCases": 1,
+    "receivedPairs": 1,
+    "comparablePairs": 1,
+    "regressedCases": 1,
+    "evaluatedFields": 3,
+    "correctA": 2,
+    "correctB": 2,
+    "outcomes": {
+      "STABLE": 1,
+      "REGRESSION": 1,
+      "IMPROVEMENT": 1,
+      "PERSISTENT_ERROR": 0
+    },
+    "candidateCriticalErrors": 1,
+    "contractErrors": 0,
+    "operationalErrors": 0
+  }
+}

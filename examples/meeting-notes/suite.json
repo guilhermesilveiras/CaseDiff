@@ -1,0 +1,171 @@
+{
+  "formatVersion": 1,
+  "suiteId": "meeting-notes",
+  "revision": 2,
+  "name": "Meeting Notes",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "design_owner": {
+        "type": "string"
+      },
+      "review_owner": {
+        "type": "string"
+      },
+      "review_day": {
+        "type": ["string", "null"]
+      },
+      "drafts": {
+        "type": "number"
+      }
+    },
+    "required": ["design_owner", "review_owner", "review_day", "drafts"],
+    "additionalProperties": false
+  },
+  "cases": [
+    {
+      "id": "handoff",
+      "input": "Sam will design two drafts. Alex will review them on Thursday.",
+      "tags": ["attribution"],
+      "expected": {
+        "design_owner": "Sam",
+        "review_owner": "Alex",
+        "review_day": "Thursday",
+        "drafts": 2
+      },
+      "criticalFields": ["design_owner", "review_owner"]
+    },
+    {
+      "id": "correction",
+      "input": "Alex will design one draft. Sam will review it on Friday. Correction, Sam will review it on Monday.",
+      "tags": ["correction", "dates"],
+      "expected": {
+        "design_owner": "Alex",
+        "review_owner": "Sam",
+        "review_day": "Monday",
+        "drafts": 1
+      },
+      "criticalFields": []
+    },
+    {
+      "id": "unscheduled",
+      "input": "Robin will review three drafts designed by Robyn. We still need to schedule the review.",
+      "tags": ["similar-names", "missing-data"],
+      "expected": {
+        "design_owner": "Robyn",
+        "review_owner": "Robin",
+        "review_day": null,
+        "drafts": 3
+      },
+      "criticalFields": []
+    },
+    {
+      "id": "reassigned",
+      "input": "Before the break, Kim was the reviewer. Final plan: Kim designs both drafts and Taylor reviews them on Tuesday.",
+      "tags": ["correction", "attribution"],
+      "expected": {
+        "design_owner": "Kim",
+        "review_owner": "Taylor",
+        "review_day": "Tuesday",
+        "drafts": 2
+      },
+      "criticalFields": ["review_owner"]
+    },
+    {
+      "id": "two-dates",
+      "input": "Max will design four drafts on Wednesday. Jo will review on Thursday.",
+      "tags": ["dates", "attribution"],
+      "expected": {
+        "design_owner": "Max",
+        "review_owner": "Jo",
+        "review_day": "Thursday",
+        "drafts": 4
+      },
+      "criticalFields": []
+    },
+    {
+      "id": "reduced-scope",
+      "input": "Lee designs the drafts, Pat reviews on Friday. Reduce the scope from five drafts to two.",
+      "tags": ["correction", "counts"],
+      "expected": {
+        "design_owner": "Lee",
+        "review_owner": "Pat",
+        "review_day": "Friday",
+        "drafts": 2
+      },
+      "criticalFields": []
+    },
+    {
+      "id": "no-deadline",
+      "input": "Maya designs a single draft. Noor will review it. Monday is the design deadline only.",
+      "tags": ["missing-data", "dates"],
+      "expected": {
+        "design_owner": "Maya",
+        "review_owner": "Noor",
+        "review_day": null,
+        "drafts": 1
+      },
+      "criticalFields": []
+    },
+    {
+      "id": "similar-names",
+      "input": "Jon handles the design of two drafts. John, with an h, reviews on Monday.",
+      "tags": ["similar-names", "attribution"],
+      "expected": {
+        "design_owner": "Jon",
+        "review_owner": "John",
+        "review_day": "Monday",
+        "drafts": 2
+      },
+      "criticalFields": ["review_owner"]
+    },
+    {
+      "id": "date-cancelled",
+      "input": "Ari designs three drafts for Kai to review. Cancel the Tuesday review, no new date yet.",
+      "tags": ["negation", "dates"],
+      "expected": {
+        "design_owner": "Ari",
+        "review_owner": "Kai",
+        "review_day": null,
+        "drafts": 3
+      },
+      "criticalFields": []
+    },
+    {
+      "id": "reverse-order",
+      "input": "Rae will review the six drafts on Friday. Sol will design them.",
+      "tags": ["attribution", "counts"],
+      "expected": {
+        "design_owner": "Sol",
+        "review_owner": "Rae",
+        "review_day": "Friday",
+        "drafts": 6
+      },
+      "criticalFields": []
+    },
+    {
+      "id": "spacing",
+      "input": "Dee is designing one draft. Ray will review it on Wednesday.",
+      "tags": ["formatting"],
+      "expected": {
+        "design_owner": "Dee",
+        "review_owner": "Ray",
+        "review_day": "Wednesday",
+        "drafts": 1
+      },
+      "criticalFields": []
+    },
+    {
+      "id": "draft-count",
+      "input": "Inez will design three drafts. Jules will review all of them together on Tuesday.",
+      "tags": ["counts"],
+      "expected": {
+        "design_owner": "Inez",
+        "review_owner": "Jules",
+        "review_day": "Tuesday",
+        "drafts": 3
+      },
+      "criticalFields": []
+    }
+  ]
+}
