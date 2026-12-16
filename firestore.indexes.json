@@ -1,0 +1,33 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "projects",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "ownerUid", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "runs",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "versionId", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "DESCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": [
+    { "collectionGroup": "suiteVersions", "fieldPath": "schema", "indexes": [] },
+    { "collectionGroup": "suiteVersions", "fieldPath": "prompts", "indexes": [] },
+    { "collectionGroup": "cases", "fieldPath": "input", "indexes": [] },
+    { "collectionGroup": "cases", "fieldPath": "expected", "indexes": [] },
+    { "collectionGroup": "cases", "fieldPath": "tags", "indexes": [] },
+    { "collectionGroup": "recordings", "fieldPath": "a", "indexes": [] },
+    { "collectionGroup": "recordings", "fieldPath": "b", "indexes": [] },
+    { "collectionGroup": "runs", "fieldPath": "plan", "indexes": [] },
+    { "collectionGroup": "runs", "fieldPath": "prompts", "indexes": [] },
+    { "collectionGroup": "items", "fieldPath": "output", "indexes": [] },
+    { "collectionGroup": "replays", "fieldPath": "result", "indexes": [] }
+  ]
+}

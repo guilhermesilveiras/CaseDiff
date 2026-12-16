@@ -61,9 +61,11 @@ As faixas são hipóteses de planejamento, sem incluir espera por acessos, revis
 
 ### 3. API e persistência
 
-- [ ] Implementar Fastify e OpenAPI, token Firebase Auth, autorização por projeto e integração com os emuladores.
-- [ ] Persistir versões imutáveis, casos e histórico. Definir consultas e índices.
-- [ ] Implementar prévia, hash de confirmação e criação idempotente. Disponibilizar status, relatório e replay.
+- [x] Implementar Fastify e OpenAPI, token Firebase Auth, autorização por projeto e integração com os emuladores.
+- [x] Persistir versões imutáveis, casos e histórico. Definir consultas e índices.
+- [x] Implementar prévia, hash de confirmação e criação idempotente. Disponibilizar status, relatório e replay.
+
+**Como verificar** — Com Node 22.12+ ou 24 e Java 21+, rodar `npm run check` e `npm run test:api`. O comando `npm run demo:api` demonstra o [fluxo HTTP](api.md) com uma conta temporária, respostas gravadas e dois pedidos de confirmação idênticos. O simulador da Etapa 3 conclui os itens nos emuladores. O despacho automático continua na Etapa 4.
 
 **Critério de saída** — Duas solicitações iguais retornam o mesmo runId. Outra configuração com a mesma chave retorna conflito. Um segundo usuário não consegue consultar nem alterar o projeto do primeiro. Uma nova versão da suíte preserva os relatórios antigos.
 

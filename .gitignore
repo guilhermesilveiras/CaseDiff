@@ -4,6 +4,10 @@ coverage/
 /reports/
 *.tsbuildinfo
 *.log
+.firebase/
+firebase-export-*/
+*-firebase-adminsdk-*.json
+service-account*.json
 .env
 .env.*
 !.env.example

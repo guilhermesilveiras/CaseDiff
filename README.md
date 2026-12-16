@@ -4,11 +4,11 @@
 
 Which test cases should you run when a full evaluation is expensive? How many regressions would that choice miss?
 
-**Stage 2 · Budgeted test selection and offline replay.** Compare recorded A/B responses against labeled examples, choose cases under a call limit and see exactly which regressions a smaller run would miss. Both examples use synthetic data and run locally without model credentials.
+**Stage 3 · Authenticated API and persistence.** Store private projects and immutable test suites, preview the cases that fit a call limit and replay recorded A/B responses to see which regressions a smaller run would miss. Both examples use synthetic data and run locally without model credentials.
 
 ## Try the examples
 
-Use Node.js 22.11+ or 24 and npm. Try one case where both prompts get the same number of fields right.
+Use Node.js 22.12+ on the 22.x line or Node.js 24 and npm. Try one case where both prompts get the same number of fields right.
 
 ```sh
 npm ci
@@ -16,6 +16,18 @@ npm run evaluate -- examples/job-listings --case canada-only --run-id example-se
 ```
 
 Both versions score **2/3**. Version B fixes the currency but incorrectly marks a Canada-only role as open worldwide. Because eligibility is critical, the verdict is **BLOCK**. Inspect the [generated report](docs/report.example.json).
+
+### Walk through the API
+
+With Java 21+ on your path, run the local HTTP demo.
+
+```sh
+npm run demo:api
+```
+
+The demo starts the Firebase Auth and Firestore emulators, signs in a temporary user and imports Job Listings. It confirms the same preview twice, checks that both requests return one run ID, and completes the run using recorded replies. The 17-call replay finds **3 of 5** regressed cases. The emulators stop when the command exits.
+
+For a running server, use `npm run api` and open the [OpenAPI 3.1 contract](http://127.0.0.1:3000/openapi.json). The [API guide](docs/api.md) covers token acquisition, local fixture completion and error responses.
 
 ### What happens with only 17 calls?
 
@@ -67,8 +79,9 @@ The examples deliberately contain mistakes. One meeting can contain multiple reg
 
 | Command | Purpose |
 | --- | --- |
-| `npm run check` | Run the same lint, build, test and example checks as CI |
-| `npm test` | Build the workspaces and run Vitest |
+| `npm run check` | Run lint, build, offline tests and example checks |
+| `npm test` | Build the workspaces and run the offline Vitest suite |
+| `npm run test:api` | Run integration tests with both Firebase emulators, including concurrent confirmations and access across accounts |
 | `npm run build` | Compile the TypeScript packages and type-check scripts and tests |
 | `npm run lint` | Check formatting, imports and lint rules with Biome |
 | `npm run examples` | Validate all suite and recording files without scoring them |
@@ -89,7 +102,7 @@ flowchart LR
     API -->|"Progress and report"| UI
 ```
 
-Only the local TypeScript engine and file-based workflow are implemented. Live model calls will be an explicit, separate operation.
+The TypeScript engine, Fastify API and Firebase emulator workflow run locally. The current simulator completes recorded responses through a local operator command. Dispatch, cloud workers, the web client and live model calls are future work.
 
 ## Design documents
 
@@ -98,6 +111,7 @@ Only the local TypeScript engine and file-based workflow are implemented. Live m
 | [Data contracts v1](docs/contracts.md) | How to write a suite, record responses and read validation errors |
 | [Evaluation engine](docs/evaluation.md) | How scores, missing evidence and release verdicts work |
 | [Test selection and replay](docs/selection.md) | How each case earns a slot and how to reproduce the experiment |
+| [API guide](docs/api.md) | How to reproduce an authenticated run, retry a confirmation and read persisted evidence |
 | [MVP scope and evaluation protocol](docs/mvp.md) | What counts as a regression, how selection works and what qualifies for release |
 | [System architecture](docs/architecture.md) | Service boundaries, data model, API, failure handling and access control |
 | [Development roadmap](docs/roadmap.md) | Delivery order, estimates, exit criteria and the first demo |

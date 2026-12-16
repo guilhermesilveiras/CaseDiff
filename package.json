@@ -3,17 +3,26 @@
   "private": true,
   "type": "module",
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "apps/*"
   ],
   "engines": {
-    "node": "^22.11.0 || >=24"
+    "node": "^22.12.0 || >=24"
+  },
+  "overrides": {
+    "@firebase/database-types": "1.0.22"
   },
   "scripts": {
     "build": "tsc -b",
     "lint": "biome check .",
     "format": "biome format --write .",
     "pretest": "npm run build",
-    "test": "vitest run",
+    "test": "vitest run --exclude tests/api.integration.test.ts",
+    "firebase:local": "npm exec --yes --package=firebase-tools@15.40.0 -- firebase emulators:exec --project demo-casediff --only auth,firestore",
+    "test:api": "npm run build && npm run firebase:local -- \"vitest run tests/api.integration.test.ts\"",
+    "api": "npm run build && npm run firebase:local -- \"node apps/api/dist/server.js\"",
+    "api:finish": "node scripts/finish-fixture.mjs",
+    "demo:api": "npm run build && npm run firebase:local -- \"node scripts/api-demo.mjs\"",
     "examples": "npm run build && node scripts/check-examples.mjs",
     "evaluate": "npm run build && node scripts/evaluate.mjs",
     "plan": "npm run build && node scripts/selection.mjs plan",

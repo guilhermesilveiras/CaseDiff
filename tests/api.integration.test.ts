@@ -1,0 +1,266 @@
+import { loadFixture } from "@casediff/adapters";
+import { connectLocal } from "@casediff/adapters/firebase";
+import { createApi, finishFixtureRun } from "@casediff/api";
+import { evaluate } from "@casediff/core";
+import { afterAll, beforeAll, expect, it } from "vitest";
+
+const firebase = connectLocal();
+const app = await createApi(firebase);
+const fixture = await loadFixture("examples/job-listings");
+let owner: string;
+let visitor: string;
+
+async function signIn() {
+  const result = await fetch(
+    "http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: '{"returnSecureToken":true}',
+    },
+  );
+  expect(result.ok).toBe(true);
+  return ((await result.json()) as { idToken: string }).idToken;
+}
+beforeAll(async () => {
+  owner = await signIn();
+  visitor = await signIn();
+});
+afterAll(async () => {
+  await app.close();
+  await firebase.close();
+});
+
+async function request(path: string, status: number, body?: object, key?: string, token = owner) {
+  const response = await app.inject({
+    method: body ? "POST" : "GET",
+    url: `/api/v1${path}`,
+    headers: {
+      ...(token && { authorization: `Bearer ${token}` }),
+      ...(key && { "idempotency-key": key }),
+    },
+    ...(body && { payload: body }),
+  });
+  expect(response.statusCode, `${path} ${response.body.slice(0, 250)}`).toBe(status);
+  expect(response.headers["cache-control"]).toBe("private, no-store");
+  return response.json();
+}
+
+async function setup(input = fixture) {
+  const { projectId } = await request("/projects", 201, { name: "Demo" });
+  const path = `/projects/${projectId}`;
+  const { versionId } = await request(`${path}/suite-versions`, 201, input);
+  const config = {
+    versionId,
+    provider: "fixture",
+    strategy: "full",
+    budget: input.suite.cases.length * 2,
+    seed: 42,
+    changedTags: [],
+  };
+  const { planHash } = await request(`${path}/plans`, 200, config);
+  return { projectId, path, config, confirmed: { ...config, planHash } };
+}
+
+it("publishes the versioned OpenAPI contract and protects data before parsing input", async () => {
+  const spec = (await app.inject({ url: "/openapi.json" })).json();
+  expect(spec.openapi).toBe("3.1.0");
+  expect(spec.components.securitySchemes.bearerAuth.scheme).toBe("bearer");
+  expect(spec.paths["/api/v1/projects/{projectId}/runs"].post.responses["202"]).toBeDefined();
+  expect(spec.paths["/api/v1/projects/{projectId}/runs"].post.parameters).toEqual(
+    expect.arrayContaining([expect.objectContaining({ name: "idempotency-key", required: true })]),
+  );
+  await request("/projects", 401, {}, undefined, "");
+  await request("/projects", 401, undefined, undefined, "invalid");
+  await request("/projects", 422, { name: "Demo", ownerUid: "forged" });
+  await request("/projects?cursor=invalid", 422);
+  await request("/projects", 413, { name: "x".repeat(512 * 1024) });
+});
+
+it("isolates owners on every nested route and denies direct client access", async () => {
+  const { projectId, path, config, confirmed } = await setup();
+  const { runId } = await request(`${path}/runs`, 202, confirmed, "start");
+  const routes: [string, object?][] = [
+    ["/suite-versions"],
+    ["/suite-versions", fixture],
+    [`/suite-versions/${config.versionId}`],
+    ["/plans", config],
+    ["/runs", confirmed],
+    ["/runs"],
+    [`/runs/${runId}`],
+    [`/runs/${runId}/report`],
+    [`/runs/${runId}/replays`, {}],
+    [`/runs/${runId}/replays/secret`],
+  ];
+  for (const [route, body] of routes) {
+    expect(await request(path + route, 404, body, "start", visitor)).toEqual({
+      error: "NOT_FOUND",
+    });
+  }
+  expect((await request("/projects", 200, undefined, undefined, visitor)).items).toEqual([]);
+  for (const method of ["GET", "PATCH"]) {
+    const url = `http://127.0.0.1:8080/v1/projects/demo-casediff/databases/(default)/documents/projects/${projectId}`;
+    const response = await fetch(url, {
+      method,
+      headers: { Authorization: `Bearer ${owner}`, "Content-Type": "application/json" },
+      ...(method === "PATCH" && { body: '{"fields":{}}' }),
+    });
+    expect(response.status).toBe(403);
+  }
+}, 30000);
+
+it("commits a single run and two pending items per selected case across concurrent retries", async () => {
+  const { projectId, path, confirmed, config } = await setup();
+  await request(`${path}/plans`, 422, { ...config, strategy: "risk", budget: 7 });
+  await request(`${path}/plans`, 422, { ...config, provider: "gemini" });
+  await request(`${path}/runs`, 422, confirmed);
+  await request(`${path}/runs`, 409, { ...confirmed, seed: 2 }, "wrong-preview");
+  const start = () => request(`${path}/runs`, 202, confirmed, "same-key");
+  const [a, b] = await Promise.all([start(), start()]);
+  expect(a).toEqual(b);
+  expect(a.statusUrl).toBe(`/api/v1${path}/runs/${a.runId}`);
+  const collection = firebase.db.doc(`projects/${projectId}`).collection("runs");
+  expect((await collection.get()).size).toBe(1);
+  const items = await collection.doc(a.runId).collection("items").get();
+  expect(items.size).toBe(48);
+  expect(items.docs.every((doc) => doc.get("status") === "PENDING")).toBe(true);
+  await request(`${path}/runs`, 409, { ...confirmed, budget: 49 }, "same-key");
+  expect(await request(`${path}/runs/${a.runId}`, 200)).toMatchObject({
+    status: "QUEUED",
+    completed: 0,
+    total: 48,
+  });
+  await request(`${path}/runs/${a.runId}/report`, 409);
+}, 40000);
+
+it("rechecks a new confirmation against history while preserving a previous receipt", async () => {
+  const { projectId, path, confirmed, config } = await setup();
+  const risk = { ...config, strategy: "risk", budget: 17, changedTags: ["geography"] };
+  const old = await request(`${path}/plans`, 200, risk);
+  const body = { ...risk, planHash: old.planHash };
+  const selected = await request(`${path}/runs`, 202, body, "previous");
+  const fresh = await request(`${path}/runs`, 202, confirmed, "reference");
+  await finishFixtureRun(firebase.db, projectId, fresh.runId);
+  expect(await request(`${path}/runs`, 202, body, "previous")).toEqual(selected);
+  await request(`${path}/runs`, 409, body, "new");
+  const next = await request(`${path}/plans`, 200, risk);
+  expect(next.plan.historyRunId).toBe(fresh.runId);
+  expect(next.planHash).not.toBe(old.planHash);
+  await finishFixtureRun(firebase.db, projectId, selected.runId);
+  const partial = `${path}/runs/${selected.runId}`;
+  expect((await request(`${partial}/report`, 200)).summary.plannedCases).toBe(8);
+  await request(`${partial}/replays`, 409, {
+    strategy: "risk",
+    seed: 1,
+    budget: 12,
+    changedTags: [],
+  });
+}, 30000);
+
+it("keeps versions immutable and reproduces an old report and replay after a revision", async () => {
+  const { projectId, path, config, confirmed } = await setup();
+  const versions = `${path}/suite-versions`;
+  const { runId } = await request(`${path}/runs`, 202, confirmed, "first");
+  const run = `${path}/runs/${runId}`;
+  await finishFixtureRun(firebase.db, projectId, runId);
+  const report = await request(`${run}/report`, 200);
+  expect(report).toEqual(evaluate(fixture, { runId }));
+  const options = {
+    budget: 17,
+    seed: 42,
+    strategy: "risk",
+    changedTags: ["geography", "currency"],
+  };
+  const saved = await request(`${run}/replays`, 201, options);
+  expect(saved.result).toMatchObject({
+    newCalls: 0,
+    detection: { found: 3, total: 5 },
+    plan: { historyRunId: null },
+  });
+  const copy = structuredClone(fixture);
+  copy.suite.name = "Changed";
+  await request(versions, 409, copy);
+  copy.suite.revision++;
+  await request(versions, 422, copy);
+  copy.recordings.revision++;
+  await request(versions, 201, copy);
+  expect((await request(`${versions}/${config.versionId}`, 200)).suite).toEqual(fixture.suite);
+  const page = await request(`${versions}?limit=1`, 200);
+  const more = await request(`${versions}?limit=1&cursor=${page.nextCursor}`, 200);
+  expect(more.items[0].versionId).toBe(config.versionId);
+  expect(more.nextCursor).toBeNull();
+  expect(await request(`${run}/report`, 200)).toEqual(report);
+  expect(await request(`${run}/replays/${saved.replayId}`, 200)).toEqual(saved);
+  expect((await request(`${path}/runs?versionId=${config.versionId}`, 200)).items).toHaveLength(1);
+}, 30000);
+
+it("does not promote a full run with missing evidence into history or replay", async () => {
+  const incomplete = structuredClone(fixture);
+  const [first] = incomplete.recordings.pairs;
+  if (!first) throw new Error("Missing pair");
+  first.b = { status: "UNKNOWN", code: "TIMEOUT" };
+  const { projectId, path, config, confirmed } = await setup(incomplete);
+  const { runId } = await request(`${path}/runs`, 202, confirmed, "incomplete");
+  await finishFixtureRun(firebase.db, projectId, runId);
+  const run = `${path}/runs/${runId}`;
+  expect(await request(run, 200)).toMatchObject({
+    status: "FINISHED",
+    eligible: false,
+    modelCalls: 0,
+  });
+  expect((await request(`${run}/report`, 200)).summary.operationalErrors).toBe(1);
+  const options = { strategy: "risk", seed: 42, budget: 17, changedTags: [] };
+  await request(`${run}/replays`, 409, options);
+  const preview = await request(`${path}/plans`, 200, { ...config, ...options });
+  expect(preview.plan.historyRunId).toBeNull();
+}, 30000);
+
+it("handles 100 items and reconstructs the report from a second server instance", async () => {
+  const maximum = structuredClone(fixture);
+  const [item] = maximum.suite.cases;
+  const [pair] = maximum.recordings.pairs;
+  if (!item || !pair) throw new Error("Missing cases");
+  maximum.suite.cases = Array.from({ length: 50 }, (_, i) => ({ ...item, id: `case-${i}` }));
+  maximum.recordings.pairs = maximum.suite.cases.map(({ id }) => ({ ...pair, caseId: id }));
+  const { projectId, path, confirmed } = await setup(maximum);
+  const { runId, statusUrl } = await request(`${path}/runs`, 202, confirmed, "maximum");
+  await finishFixtureRun(firebase.db, projectId, runId);
+  await finishFixtureRun(firebase.db, projectId, runId);
+  expect(await request(`${path}/runs/${runId}`, 200)).toMatchObject({
+    completed: 100,
+    total: 100,
+    eligible: true,
+    status: "FINISHED",
+  });
+  const second = await createApi(firebase);
+  try {
+    const response = await second.inject({
+      method: "GET",
+      url: `${statusUrl}/report`,
+      headers: { authorization: `Bearer ${owner}` },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual(evaluate(maximum, { runId }));
+  } finally {
+    await second.close();
+  }
+}, 30000);
+
+it("binds a preview to the project and scopes idempotency keys independently", async () => {
+  const first = await setup();
+  const second = await setup();
+  expect(first.confirmed.planHash).not.toBe(second.confirmed.planHash);
+  await request(`${second.path}/runs`, 409, first.confirmed, "shared");
+  const one = await request(`${first.path}/runs`, 202, first.confirmed, "shared");
+  const two = await request(`${second.path}/runs`, 202, second.confirmed, "shared");
+  expect(one.runId).not.toBe(two.runId);
+  await request(`${second.path}/runs/${one.runId}`, 404);
+  expect(
+    await request(
+      `${first.path}/runs`,
+      202,
+      Object.fromEntries(Object.entries(first.confirmed).reverse()),
+      "shared",
+    ),
+  ).toEqual(one);
+}, 30000);

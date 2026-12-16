@@ -2,7 +2,7 @@
 
 [Início](../README.md) · [MVP e regras de avaliação](mvp.md) · [Roadmap](roadmap.md)
 
-**Status da Etapa 2** — Os [contratos e a leitura local](contracts.md) alimentam o [motor de comparação](evaluation.md). O [planejador](selection.md) recebe apenas metadados da suíte, parâmetros e um histórico opcional. Depois de fixar os planos, o replay lê os resultados completos e mede as regressões perdidas. As seções de API, execução assíncrona e nuvem descrevem etapas futuras.
+**Status da Etapa 3** — A [API Fastify](api.md) usa Firebase Auth e Firestore nos emuladores locais. A prévia e a confirmação reutilizam o [planejador](selection.md). O [motor de comparação](evaluation.md) reconstrói o relatório com a versão original da suíte e as respostas salvas. O simulador local conclui execuções sob comando. Fila, workers e implantação na nuvem continuam previstos para etapas posteriores.
 
 ## 1. Visão do sistema
 
@@ -45,11 +45,11 @@ O [Firebase Hosting pode encaminhar HTTPS para o Cloud Run](https://firebase.goo
 | `apps/functions` | Gatilhos, consumidores e reconciliação agendada |
 | `packages/core` | Comparação, política de seleção, parecer e replay. Funções puras sem Firebase ou LLM. |
 | `packages/contracts` | Esquemas JSON versionados, validação de requisições e respostas |
-| `packages/adapters` | Leitura de arquivos hoje. Integrações futuras com Firestore, fila, simulador e Gemini |
+| `packages/adapters` | Arquivos e inicialização local do Firebase Admin SDK. Fila e Gemini entram nas próximas etapas |
 | `scripts` | Comandos de avaliação, planejamento, replay e experimento local |
 | `examples` | Suítes sintéticas e respostas congeladas de teste |
 
-Os pacotes locais, os scripts e os exemplos já funcionam. O núcleo recebe valores e devolve resultados. Nas próximas etapas, a API e as funções vão compartilhar essas regras versionadas e o Flutter vai consumir o contrato HTTP.
+Os pacotes locais, a API, os scripts e os exemplos já funcionam. O núcleo recebe valores e devolve resultados. As funções vão compartilhar as regras da API e o Flutter vai consumir o contrato HTTP.
 
 ## 2. Um ciclo de execução
 
@@ -91,7 +91,9 @@ Cada caminho abaixo é relativo a `projects/{projectId}`, salvo o primeiro.
 | --- | --- | --- |
 | `projects/{projectId}` | ownerUid, name, createdAt | Listar projetos do usuário |
 | `suiteVersions/{versionId}` | suiteId, revision, schema, contentHash, caseCount, createdAt | Ler uma versão imutável |
-| `suiteVersions/{versionId}/cases/{caseId}` | input, expected, tags, criticalFields, fixtureRef | Planejar e avaliar um caso |
+| `suiteVersions/{versionId}/cases/{caseId}` | position, input, expected, tags, criticalFields | Planejar e avaliar um caso |
+| `suiteVersions/{versionId}/recordings/{caseId}` | caseId, a, b | Recuperar respostas do simulador após a confirmação |
+| `history/{signature}` | suiteId, revision, runId, failedCaseIds | Ler a última execução completa elegível, atualizada junto com a conclusão |
 | `requests/{keyHash}` | requestHash, runId, createdAt | Resolver repetição de pedido por usuário e chave |
 | `runs/{runId}` | versionId, prompts, configurações, preços, plano congelado, status, contadores, assinatura, elegibilidade, prazo e nextCheckAt | Consultar progresso e histórico |
 | `runs/{runId}/items/{itemId}` | caseId, side, status, attemptId, expiresAt, output, usage, latencyMs, errorCode | Reservar tentativa e montar pares |
@@ -101,7 +103,9 @@ Um documento global `usageDays/{utcDate}` conta as tentativas reais reservadas n
 
 Os IDs de item derivam da tupla caso e lado. Os documentos de execução referenciam a versão imutável e contêm apenas IDs e justificativas curtas para os casos. A comparação por campo é derivada. Nunca concentrar os textos e as respostas de toda a suíte em um documento. O [limite por documento do Firestore é 1 MiB](https://firebase.google.com/docs/firestore/quotas).
 
-**Consultas e índices previstos**
+**Consultas e índices**
+
+O arquivo [firestore.indexes.json](../firestore.indexes.json) inclui as consultas de projetos e execuções, além das exclusões para dados grandes. As listas usam data de criação e ID para desempate. O documento de histórico usa uma assinatura da versão imutável, do provedor `fixture` e da versão do avaliador. Na simulação, os prompts vêm da versão e os parâmetros do provedor são fixos. O replay HTTP usa o cenário sem histórico para evitar que a própria referência entre na seleção. A consulta de recuperação por prazo será usada pela fila da Etapa 4.
 
 - Projetos por `ownerUid` e `createdAt` decrescente. Histórico por `versionId` e `createdAt` decrescente na coleção do projeto.
 - Última referência comparável por assinatura de suíte, provedor, configuração e avaliador, restrita a execuções Full concluídas com pares válidos. Congelar o ID antes da seleção. Sem referência, usar apenas tags e criticidade.
@@ -110,7 +114,7 @@ Os IDs de item derivam da tupla caso e lado. Os documentos de execução referen
 
 ## 4. API REST
 
-Prefixo `/api/v1`. As listas usam cursor. O contrato OpenAPI descreve o corpo, exemplos sintéticos e os erros.
+Prefixo `/api/v1`. As listas usam cursor. O contrato OpenAPI em `GET /openapi.json` descreve os corpos, exemplos sintéticos e os erros. A API local aceita apenas o provedor `fixture`. A confirmação devolve `202` e o caminho da execução no cabeçalho `Location`.
 
 | Método e recurso | Resultado |
 | --- | --- |
