@@ -4,7 +4,7 @@
 
 Which test cases should you run when a full evaluation is expensive? How many regressions would that choice miss?
 
-**Stage 3 · Authenticated API and persistence.** Store private projects and immutable test suites, preview the cases that fit a call limit and replay recorded A/B responses to see which regressions a smaller run would miss. Both examples use synthetic data and run locally without model credentials.
+**Stage 4.1 · Execution state machine.** Store private projects and immutable test suites, preview the cases that fit a call limit, track each side of a comparison and replay recorded A/B responses to see which regressions a smaller run would miss. Both examples use synthetic data and run locally without model credentials.
 
 ## Try the examples
 
@@ -26,6 +26,8 @@ npm run demo:api
 ```
 
 The demo starts the Firebase Auth and Firestore emulators, signs in a temporary user and imports Job Listings. It confirms the same preview twice, checks that both requests return one run ID, and completes the run using recorded replies. The 17-call replay finds **3 of 5** regressed cases. The emulators stop when the command exits.
+
+Watch the API report `QUEUED 0/48`, `RUNNING 0/48` and `FINISHED 48/48`. The evaluation still returns BLOCK. Completion counts terminal items, including failures. The verdict describes whether the candidate prompt is safe to release according to the [evaluation rules](docs/evaluation.md).
 
 For a running server, use `npm run api` and open the [OpenAPI 3.1 contract](http://127.0.0.1:3000/openapi.json). The [API guide](docs/api.md) covers token acquisition, local fixture completion and error responses.
 
@@ -112,6 +114,7 @@ The TypeScript engine, Fastify API and Firebase emulator workflow run locally. T
 | [Evaluation engine](docs/evaluation.md) | How scores, missing evidence and release verdicts work |
 | [Test selection and replay](docs/selection.md) | How each case earns a slot and how to reproduce the experiment |
 | [API guide](docs/api.md) | How to reproduce an authenticated run, retry a confirmation and read persisted evidence |
+| [Execution state machine](docs/execution.md) | Which events change progress and how duplicate or late results are handled |
 | [MVP scope and evaluation protocol](docs/mvp.md) | What counts as a regression, how selection works and what qualifies for release |
 | [System architecture](docs/architecture.md) | Service boundaries, data model, API, failure handling and access control |
 | [Development roadmap](docs/roadmap.md) | Delivery order, estimates, exit criteria and the first demo |

@@ -1,8 +1,8 @@
 import { loadFixture } from "@casediff/adapters";
 import { connectLocal } from "@casediff/adapters/firebase";
-import { createApi, finishFixtureRun } from "@casediff/api";
+import { createApi, finishFixtureRun, startFixtureRun } from "@casediff/api";
 import { reportSchema } from "@casediff/contracts";
-import { preview, project, receipt, savedReplay, version } from "@casediff/contracts/api";
+import { preview, progress, project, receipt, savedReplay, version } from "@casediff/contracts/api";
 
 const firebase = connectLocal();
 const api = await createApi(firebase);
@@ -44,7 +44,15 @@ async function main() {
   const run = await confirm();
   if ((await confirm()).runId !== run.runId) throw new Error("Duplicate run");
   console.log(`Confirmed twice: one run ${run.runId}`);
+  async function printProgress() {
+    const { status, completed, total } = progress.parse(await request(run.statusUrl));
+    console.log(`${status} · ${completed}/${total} items complete`);
+  }
+  await printProgress();
+  await startFixtureRun(firebase.db, projectId, run.runId);
+  await printProgress();
   await finishFixtureRun(firebase.db, projectId, run.runId);
+  await printProgress();
   const report = reportSchema.parse(await request(`${run.statusUrl}/report`));
   const { result } = savedReplay.parse(
     await request(`${run.statusUrl}/replays`, { ...options, strategy: "risk", budget: 17 }),

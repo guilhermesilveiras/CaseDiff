@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { runStateSchema } from "./execution.js";
 import { recordingsSchema } from "./recordings.js";
 import { reportSchema } from "./report.js";
 import { id } from "./shared.js";
@@ -90,19 +91,23 @@ export const preview = z.strictObject({
   planHash: hash,
   plan,
 });
-export const progress = z.strictObject({
-  runId: id,
-  versionId: hash,
-  createdAt,
-  status: z.enum(["QUEUED", "RUNNING", "FINISHED"]),
-  total: count,
-  completed: count,
-  eligible: z.boolean(),
-  historyRunId: id.nullable(),
-  plannedCalls: count,
-  modelCalls: count,
-  costMicrosUsd: count.nullable(),
-});
+export const progress = runStateSchema
+  .safeExtend({
+    runId: id,
+    versionId: hash,
+    createdAt,
+    eligible: z.boolean(),
+    historyRunId: id.nullable(),
+    plannedCalls: count,
+    modelCalls: count,
+    costMicrosUsd: count.nullable(),
+  })
+  .strict()
+  .refine(
+    (value) =>
+      value.total === value.plannedCalls && (!value.eligible || value.status === "FINISHED"),
+    "Progress is inconsistent with the frozen plan",
+  );
 const fraction = z.number().min(0).max(1);
 const detection = z.strictObject({ found: count, total: count, rate: fraction.nullable() });
 export const savedReplay = z.strictObject({

@@ -1,5 +1,5 @@
 import { type DocumentReference, Timestamp } from "@casediff/adapters/firebase";
-import { type Fixture, recordingsSchema } from "@casediff/contracts";
+import { type Fixture, itemStateSchema, recordingsSchema } from "@casediff/contracts";
 import {
   type Configuration,
   type Confirmation,
@@ -8,7 +8,16 @@ import {
   type Selection,
   savedReplay,
 } from "@casediff/contracts/api";
-import { createPlan, evaluate, type History, planningMetadata, replay } from "@casediff/core";
+import {
+  createPlan,
+  evaluate,
+  type History,
+  initialRun,
+  pendingItem,
+  planningMetadata,
+  replay,
+  terminalResponse,
+} from "@casediff/core";
 import { ApiError, digest, readVersion, required, runInfo } from "./storage.js";
 
 type Version = Awaited<ReturnType<typeof readVersion>>;
@@ -78,11 +87,9 @@ export async function confirmRun(project: DocumentReference, key: string, input:
       ...preview,
       runId: run.id,
       createdAt,
-      status: "QUEUED",
+      ...initialRun(plan.plannedCalls),
       eligible: false,
       historyRunId: plan.historyRunId,
-      total: plan.plannedCalls,
-      completed: 0,
       plannedCalls: plan.plannedCalls,
       modelCalls: 0,
       costMicrosUsd: null,
@@ -91,11 +98,7 @@ export async function confirmRun(project: DocumentReference, key: string, input:
     });
     for (const { caseId } of plan.selected) {
       for (const side of sides) {
-        tx.create(run.collection("items").doc(`${caseId}-${side}`), {
-          caseId,
-          side,
-          status: "PENDING",
-        });
+        tx.create(run.collection("items").doc(`${caseId}-${side}`), pendingItem(caseId, side));
       }
     }
     return receipt(project, run.id);
@@ -131,9 +134,7 @@ async function evidence({ run, info, version, plan }: Awaited<ReturnType<typeof 
   function sideResult(caseId: string, side: "a" | "b") {
     const item = items.get(`${caseId}-${side}`);
     if (!item || item.caseId !== caseId || item.side !== side) throw new Error("Missing run item");
-    return item.status === "RECEIVED"
-      ? { status: item.status, raw: item.output }
-      : { status: item.status, code: item.errorCode };
+    return terminalResponse(itemStateSchema.parse(item));
   }
   const pairs = plan.selected.map(({ caseId }) => ({
     caseId,

@@ -60,7 +60,7 @@ $status = "$root/runs/$($run.runId)"
 Invoke-RestMethod -Headers $headers -Uri $status
 ```
 
-The API returns `202 Accepted` and a `Location` header. A new run remains `QUEUED` until the local operator completes it. The [fixture simulator](../apps/api/src/simulator.ts) copies only the selected responses into terminal items. It has no public HTTP endpoint. This is a local test harness for the time before asynchronous workers are available.
+The API returns `202 Accepted` and a `Location` header. A new run remains `QUEUED` until the local operator starts it. The [fixture simulator](../apps/api/src/simulator.ts) records `RUNNING` and the started items in one transaction, then saves the final responses and `FINISHED` in a second transaction. Use the same command to resume after an interruption. The [state machine](execution.md) checks the deadline when the command runs. There is no background scheduler or public HTTP endpoint for completing items.
 
 ```powershell
 npm run api:finish -- $project.projectId $run.runId

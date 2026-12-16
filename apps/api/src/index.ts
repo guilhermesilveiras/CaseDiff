@@ -24,7 +24,7 @@ import {
   versionInfo,
 } from "./storage.js";
 
-export { finishFixtureRun } from "./simulator.js";
+export { finishFixtureRun, startFixtureRun } from "./simulator.js";
 
 declare module "fastify" {
   interface FastifyRequest {

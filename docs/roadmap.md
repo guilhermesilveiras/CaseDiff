@@ -71,9 +71,15 @@ As faixas são hipóteses de planejamento, sem incluir espera por acessos, revis
 
 ### 4. Execução assíncrona
 
-- [ ] Implementar dispatcher, fila, consumidor com simulador e reconciliação. Injetar relógio e fila controláveis nos testes.
-- [ ] Implementar reserva transacional de tentativa, limites de concorrência, prazo máximo e logs estruturados.
-- [ ] Testar interrupções antes e depois da reserva, entrega repetida, fechamento fora de ordem e resposta tardia.
+- [x] 4.1 · Modelar os estados de execução e de item, integrar o simulador ao Firestore e testar transições, duplicatas, expiração e respostas tardias com relógio controlado.
+- [ ] 4.2 · Implementar o dispatcher acionado pela criação de execuções.
+- [ ] 4.3 · Definir a fila de tarefas e uma implementação controlável para testes.
+- [ ] 4.4 · Implementar os workers com simulador, limites de concorrência e logs estruturados.
+- [ ] 4.5 · Reservar tentativas individuais em transação e proteger o orçamento sob concorrência.
+- [ ] 4.6 · Reconciliar tarefas abandonadas, tratar prazos e limitar novas entregas.
+- [ ] 4.7 · Validar a resiliência do fluxo integrado com entregas duplicadas, interrupções antes e depois da reserva, fechamento fora de ordem e respostas tardias.
+
+**Como verificar a Etapa 4.1** — Rodar `npm run check`, `npm run test:api` e `npm run demo:api`. Na demonstração, acompanhar os estados `QUEUED → RUNNING → FINISHED` e o parecer `BLOCK`. A [documentação das transições](execution.md) explica por que uma execução pode terminar com falhas.
 
 **Critério de saída** — Executar a suíte limite de 50 casos. Entregas duplicadas não aumentam os 100 itens finais nem o teto de 100 tentativas. Uma operação sem confirmação termina sinalizada e o relatório continua acessível. Nenhum run permanece aberto indefinidamente nos testes com relógio simulado.
 

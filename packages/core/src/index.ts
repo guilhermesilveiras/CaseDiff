@@ -2,6 +2,15 @@ import { type Fixture, type Report, reportSchema, type Summary } from "@casediff
 import { compareCase } from "./compare.js";
 import { decide } from "./decision.js";
 
+export {
+  type ExecutionEvent,
+  type ItemResponse,
+  initialRun,
+  pendingItem,
+  terminalResponse,
+  transition,
+} from "./execution.js";
+
 export { historyFromReport, type Replay, replay } from "./replay.js";
 export {
   createPlan,

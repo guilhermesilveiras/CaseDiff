@@ -1,6 +1,6 @@
 import { loadFixture } from "@casediff/adapters";
 import { connectLocal } from "@casediff/adapters/firebase";
-import { createApi, finishFixtureRun } from "@casediff/api";
+import { createApi, finishFixtureRun, startFixtureRun } from "@casediff/api";
 import { evaluate } from "@casediff/core";
 import { afterAll, beforeAll, expect, it } from "vitest";
 
@@ -132,6 +132,131 @@ it("commits a single run and two pending items per selected case across concurre
   });
   await request(`${path}/runs/${a.runId}/report`, 409);
 }, 40000);
+
+it("persists the intermediate states and resumes the same fixture attempts only once", async () => {
+  const { projectId, path, confirmed } = await setup();
+  const { runId } = await request(`${path}/runs`, 202, confirmed, "resume");
+  const url = `${path}/runs/${runId}`;
+  const ref = firebase.db.doc(`projects/${projectId}/runs/${runId}`);
+  const items = async () => (await ref.collection("items").get()).docs.map((doc) => doc.data());
+  await startFixtureRun(firebase.db, projectId, runId);
+  expect(await request(url, 200)).toMatchObject({
+    status: "RUNNING",
+    completed: 0,
+    eligible: false,
+  });
+  await request(`${url}/report`, 409);
+  const active = await items();
+  expect(active.every((row) => row.status === "STARTED" && row.attemptId)).toBe(true);
+  expect(new Set(active.map((row) => row.attemptId)).size).toBe(48);
+  await startFixtureRun(firebase.db, projectId, runId);
+  expect(await items()).toEqual(active);
+  const finish = () => finishFixtureRun(firebase.db, projectId, runId);
+  await Promise.all([finish(), finish()]);
+  const closed = await items();
+  expect(closed.map((row) => row.attemptId)).toEqual(active.map((row) => row.attemptId));
+  expect(closed.every((row) => row.status === "RECEIVED")).toBe(true);
+  expect(await request(url, 200)).toMatchObject({
+    status: "FINISHED",
+    completed: 48,
+    eligible: true,
+  });
+  const updated = (await ref.get()).updateTime;
+  await finish();
+  expect((await ref.get()).updateTime).toEqual(updated);
+}, 40000);
+
+it.each(["QUEUED", "RUNNING"])(
+  "expires a %s run at the deadline without inventing evidence",
+  async (phase) => {
+    const { projectId, path, confirmed } = await setup();
+    const { runId } = await request(`${path}/runs`, 202, confirmed, "expired");
+    const ref = firebase.db.doc(`projects/${projectId}/runs/${runId}`);
+    const deadline = (await ref.get()).get("deadline").toMillis();
+    if (phase === "RUNNING")
+      await startFixtureRun(firebase.db, projectId, runId, () => deadline - 1);
+    await finishFixtureRun(firebase.db, projectId, runId, () => deadline);
+    const url = `${path}/runs/${runId}`;
+    expect(await request(url, 200)).toMatchObject({
+      status: "FINISHED",
+      completed: 48,
+      eligible: false,
+      modelCalls: 0,
+    });
+    const expected = phase === "QUEUED" ? "ERROR" : "UNKNOWN";
+    const items = await ref.collection("items").get();
+    expect(
+      items.docs.every(
+        (doc) =>
+          doc.get("status") === expected &&
+          doc.get("errorCode") === "DEADLINE_EXCEEDED" &&
+          doc.get("output") === undefined,
+      ),
+    ).toBe(true);
+    await finishFixtureRun(firebase.db, projectId, runId);
+    expect(await request(`${url}/report`, 200)).toMatchObject({
+      verdict: "INCONCLUSIVE",
+      summary: { operationalErrors: 48, comparablePairs: 0 },
+    });
+  },
+  30000,
+);
+
+it("keeps a malformed reply as received and leaves the verdict to the evaluator", async () => {
+  const input = structuredClone(fixture);
+  const [first] = input.recordings.pairs;
+  if (!first) throw new Error("Missing pair");
+  first.b = { status: "RECEIVED", raw: "not JSON" };
+  const { projectId, path, confirmed } = await setup(input);
+  const { runId } = await request(`${path}/runs`, 202, confirmed, "malformed");
+  await finishFixtureRun(firebase.db, projectId, runId);
+  const item = await firebase.db
+    .doc(`projects/${projectId}/runs/${runId}/items/${first.caseId}-b`)
+    .get();
+  expect(item.data()).toMatchObject({ status: "RECEIVED", output: "not JSON" });
+  expect(await request(`${path}/runs/${runId}`, 200)).toMatchObject({
+    status: "FINISHED",
+    eligible: false,
+  });
+  expect(await request(`${path}/runs/${runId}/report`, 200)).toMatchObject({
+    verdict: "BLOCK",
+    summary: { contractErrors: 1, operationalErrors: 0 },
+  });
+}, 30000);
+
+it("rolls back the whole fixture batch if an attempt no longer belongs to the simulator", async () => {
+  const { projectId, path, confirmed } = await setup();
+  const { runId } = await request(`${path}/runs`, 202, confirmed, "stale");
+  await startFixtureRun(firebase.db, projectId, runId);
+  const run = firebase.db.doc(`projects/${projectId}/runs/${runId}`);
+  const items = run.collection("items");
+  const last = (await items.get()).docs.at(-1);
+  if (!last) throw new Error("Missing items");
+  await last.ref.update({ attemptId: "someone-else" });
+  await expect(finishFixtureRun(firebase.db, projectId, runId)).rejects.toThrow(
+    "INCONSISTENT_FIXTURE",
+  );
+  expect((await items.get()).docs.every((doc) => doc.get("status") === "STARTED")).toBe(true);
+  expect((await run.get()).data()).toMatchObject({
+    status: "RUNNING",
+    completed: 0,
+    eligible: false,
+  });
+}, 30000);
+
+it("discards results that reach the deadline between the two transactions", async () => {
+  const { projectId, path, confirmed, config } = await setup();
+  const { runId } = await request(`${path}/runs`, 202, confirmed, "late");
+  const ref = firebase.db.doc(`projects/${projectId}/runs/${runId}`);
+  const deadline = (await ref.get()).get("deadline").toMillis();
+  let now = deadline - 1;
+  await finishFixtureRun(firebase.db, projectId, runId, () => now++);
+  const report = await request(`${path}/runs/${runId}/report`, 200);
+  expect(report.verdict).toBe("INCONCLUSIVE");
+  expect(report.summary.operationalErrors).toBe(48);
+  const next = await request(`${path}/plans`, 200, { ...config, strategy: "risk" });
+  expect(next.plan.historyRunId).toBeNull();
+}, 30000);
 
 it("rechecks a new confirmation against history while preserving a previous receipt", async () => {
   const { projectId, path, confirmed, config } = await setup();

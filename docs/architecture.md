@@ -2,7 +2,7 @@
 
 [Início](../README.md) · [MVP e regras de avaliação](mvp.md) · [Roadmap](roadmap.md)
 
-**Status da Etapa 3** — A [API Fastify](api.md) usa Firebase Auth e Firestore nos emuladores locais. A prévia e a confirmação reutilizam o [planejador](selection.md). O [motor de comparação](evaluation.md) reconstrói o relatório com a versão original da suíte e as respostas salvas. O simulador local conclui execuções sob comando. Fila, workers e implantação na nuvem continuam previstos para etapas posteriores.
+**Status da Etapa 4.1** — A [API Fastify](api.md) usa Firebase Auth e Firestore nos emuladores locais. A prévia e a confirmação reutilizam o [planejador](selection.md). A [máquina de estados](execution.md) controla o progresso e os resultados de cada lado. O [motor de comparação](evaluation.md) reconstrói o relatório com a versão original da suíte e as respostas salvas. O simulador local ainda depende de um comando. Fila, workers e implantação na nuvem continuam previstos para etapas posteriores.
 
 ## 1. Visão do sistema
 
@@ -62,6 +62,10 @@ Os pacotes locais, a API, os scripts e os exemplos já funcionam. O núcleo rece
 7. **Comparar.** Com até 50 pares, a API pode agrupar os itens em memória sob demanda e aplicar a versão do avaliador registrada. Não precisa de um agregador distribuído. O replay lê as mesmas saídas e grava apenas a configuração do experimento e as métricas.
 
 ### Estados e falhas
+
+**Implementado na Etapa 4.1** — A função pura `transition` recebe o estado da execução, o de um item e um evento. Uma entrega repetida ou uma resposta de outra tentativa preserva o estado atual. A primeira conclusão de cada lado incrementa `completed`. O último lado encerrado leva a execução a `FINISHED`.
+
+O simulador grava o início do lote em uma transação e a conclusão em outra. Ele confere o prazo da execução nas duas fases usando um relógio injetável. Uma execução já vencida na fila pode encerrar todos os itens sem iniciar tentativas. Os IDs determinísticos pertencem ao simulador de respostas imutáveis. A reserva individual sob concorrência, o despacho e a reconciliação periódica ficam para as próximas subetapas.
 
 - **Execução** — `QUEUED → RUNNING → FINISHED`. O reconciliador também pode encerrar uma execução que excedeu o prazo. `FINISHED` indica fim do processamento. O parecer de qualidade é calculado separadamente.
 - **Item** — `PENDING → STARTED → RECEIVED | ERROR | UNKNOWN`. Os que expiram ainda em `PENDING` vão para `ERROR`. `RECEIVED` permite saída inválida, identificada pelo avaliador.
