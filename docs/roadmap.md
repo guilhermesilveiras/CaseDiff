@@ -72,14 +72,18 @@ As faixas são hipóteses de planejamento, sem incluir espera por acessos, revis
 ### 4. Execução assíncrona
 
 - [x] 4.1 · Modelar os estados de execução e de item, integrar o simulador ao Firestore e testar transições, duplicatas, expiração e respostas tardias com relógio controlado.
-- [ ] 4.2 · Implementar o dispatcher acionado pela criação de execuções.
-- [ ] 4.3 · Definir a fila de tarefas e uma implementação controlável para testes.
+- [x] 4.2 · Acionar o dispatcher na criação de execuções e persistir as tarefas em uma transação idempotente.
+- [x] 4.3 · Definir o contrato da fila, publicar a outbox e testar entregas com relógio virtual e o adaptador do Firebase Admin.
 - [ ] 4.4 · Implementar os workers com simulador, limites de concorrência e logs estruturados.
 - [ ] 4.5 · Reservar tentativas individuais em transação e proteger o orçamento sob concorrência.
 - [ ] 4.6 · Reconciliar tarefas abandonadas, tratar prazos e limitar novas entregas.
 - [ ] 4.7 · Validar a resiliência do fluxo integrado com entregas duplicadas, interrupções antes e depois da reserva, fechamento fora de ordem e respostas tardias.
 
 **Como verificar a Etapa 4.1** — Rodar `npm run check`, `npm run test:api` e `npm run demo:api`. Na demonstração, acompanhar os estados `QUEUED → RUNNING → FINISHED` e o parecer `BLOCK`. A [documentação das transições](execution.md) explica por que uma execução pode terminar com falhas.
+
+**Como verificar a Etapa 4.2** — Rodar os mesmos comandos. A demonstração aguarda o [dispatcher](dispatcher.md) preparar 48 tarefas para 24 pares antes de iniciar o simulador. Os testes verificam o gatilho real nos emuladores, repetição do evento, concorrência, prazo vencido e o limite de 100 tarefas.
+
+**Como verificar a Etapa 4.3** — Rodar `npm run check`, `npm run test:api` e `npm run demo:api`. Conferir que a [fila local](queue.md) aceita 48 tarefas, identifica 48 duplicatas na segunda publicação e realiza 49 entregas após uma confirmação perdida. A execução continua em `QUEUED` com zero itens concluídos até o simulador começar. O teste do SDK usa um servidor HTTP local. A validação no Cloud Tasks continua na Etapa 7.
 
 **Critério de saída** — Executar a suíte limite de 50 casos. Entregas duplicadas não aumentam os 100 itens finais nem o teto de 100 tentativas. Uma operação sem confirmação termina sinalizada e o relatório continua acessível. Nenhum run permanece aberto indefinidamente nos testes com relógio simulado.
 

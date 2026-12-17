@@ -1,5 +1,14 @@
 export { type Costs, costsSchema } from "./costs.js";
-export { type ItemState, itemStateSchema, type RunState, runStateSchema } from "./execution.js";
+export {
+  type DispatchTask,
+  dispatchTaskSchema,
+  type ItemState,
+  itemStateSchema,
+  type RunState,
+  runStateSchema,
+  sides,
+  type TaskQueue,
+} from "./execution.js";
 export { type Fixture, fixtureSchema, type Recordings, recordingsSchema } from "./recordings.js";
 export {
   type CaseResult,

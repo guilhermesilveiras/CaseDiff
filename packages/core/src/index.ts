@@ -2,6 +2,7 @@ import { type Fixture, type Report, reportSchema, type Summary } from "@casediff
 import { compareCase } from "./compare.js";
 import { decide } from "./decision.js";
 
+export { dispatchTasks, InvalidDispatchPlan, itemId } from "./dispatcher.js";
 export {
   type ExecutionEvent,
   type ItemResponse,

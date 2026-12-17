@@ -69,7 +69,8 @@ describe("execution lifecycle", () => {
       modelCalls: 0,
       costMicrosUsd: null,
     };
-    expect(progress.parse(view)).toEqual(view);
+    expect(progress.parse(view)).toEqual({ ...view, tasksPrepared: 0 });
+    expect(progress.safeParse({ ...view, tasksPrepared: 1 }).success).toBe(false);
     for (const change of [
       { completed: 1 },
       { plannedCalls: 4 },

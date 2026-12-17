@@ -1,5 +1,5 @@
 import { type DocumentReference, Timestamp } from "@casediff/adapters/firebase";
-import { type Fixture, itemStateSchema, recordingsSchema } from "@casediff/contracts";
+import { type Fixture, itemStateSchema, recordingsSchema, sides } from "@casediff/contracts";
 import {
   type Configuration,
   type Confirmation,
@@ -13,6 +13,7 @@ import {
   evaluate,
   type History,
   initialRun,
+  itemId,
   pendingItem,
   planningMetadata,
   replay,
@@ -22,7 +23,6 @@ import { ApiError, digest, readVersion, required, runInfo } from "./storage.js";
 
 type Version = Awaited<ReturnType<typeof readVersion>>;
 const evaluatorVersion = 1;
-export const sides = ["a", "b"] as const;
 
 // A single transactional pointer avoids scanning past runs at confirmation time.
 export function historyRef(project: DocumentReference, versionId: string) {
@@ -91,6 +91,7 @@ export async function confirmRun(project: DocumentReference, key: string, input:
       eligible: false,
       historyRunId: plan.historyRunId,
       plannedCalls: plan.plannedCalls,
+      tasksPrepared: 0,
       modelCalls: 0,
       costMicrosUsd: null,
       deadline: Timestamp.fromMillis(createdAt.toMillis() + 40 * 60_000),
@@ -98,7 +99,8 @@ export async function confirmRun(project: DocumentReference, key: string, input:
     });
     for (const { caseId } of plan.selected) {
       for (const side of sides) {
-        tx.create(run.collection("items").doc(`${caseId}-${side}`), pendingItem(caseId, side));
+        const item = pendingItem(caseId, side);
+        tx.create(run.collection("items").doc(itemId(item)), item);
       }
     }
     return receipt(project, run.id);
@@ -132,7 +134,7 @@ async function evidence({ run, info, version, plan }: Awaited<ReturnType<typeof 
   const { docs } = await run.collection("items").get();
   const items = new Map(docs.map((doc) => [doc.id, doc.data()]));
   function sideResult(caseId: string, side: "a" | "b") {
-    const item = items.get(`${caseId}-${side}`);
+    const item = items.get(itemId({ caseId, side }));
     if (!item || item.caseId !== caseId || item.side !== side) throw new Error("Missing run item");
     return terminalResponse(itemStateSchema.parse(item));
   }

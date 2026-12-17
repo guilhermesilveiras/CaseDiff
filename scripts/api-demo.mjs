@@ -1,8 +1,11 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { loadFixture } from "@casediff/adapters";
 import { connectLocal } from "@casediff/adapters/firebase";
+import { ControlledTaskQueue } from "@casediff/adapters/queue";
 import { createApi, finishFixtureRun, startFixtureRun } from "@casediff/api";
 import { reportSchema } from "@casediff/contracts";
 import { preview, progress, project, receipt, savedReplay, version } from "@casediff/contracts/api";
+import { publishRunTasks } from "@casediff/functions/dispatcher";
 
 const firebase = connectLocal();
 const api = await createApi(firebase);
@@ -44,11 +47,44 @@ async function main() {
   const run = await confirm();
   if ((await confirm()).runId !== run.runId) throw new Error("Duplicate run");
   console.log(`Confirmed twice: one run ${run.runId}`);
+  // A 202 receipt can arrive before the creation event reaches the dispatcher.
+  const timeout = Date.now() + 45_000;
+  let queued = progress.parse(await request(run.statusUrl));
+  while (queued.tasksPrepared !== queued.total) {
+    if (Date.now() >= timeout) throw new Error("Timed out waiting for the dispatchRun trigger");
+    await delay(300);
+    queued = progress.parse(await request(run.statusUrl));
+  }
+  console.log(`Dispatch: ${queued.tasksPrepared} tasks prepared, ${queued.modelCalls} model calls`);
+  // Test transport independently of evaluation. Lose one acknowledgment and
+  // replay the entire publication against the same queue.
+  const queue = new ControlledTaskQueue();
+  const publish = () => publishRunTasks(firebase.db, { projectId, runId: run.runId }, queue);
+  const first = await publish();
+  const repeat = await publish();
+  if (first?.enqueued !== queued.total || repeat?.duplicates !== queued.total)
+    throw new Error("Unexpected queue publication counts");
+  console.log(`Queue: ${first.enqueued} accepted, ${repeat.duplicates} duplicates on replay`);
+  const probe = queue.take();
+  if (!probe) throw new Error("No task ready");
+  probe.retry();
+  let deliveries = 1;
+  for (let tick = 0; queue.pending && tick <= queued.total; tick++) {
+    for (let delivery = queue.take(); delivery; delivery = queue.take()) {
+      delivery.ack();
+      deliveries++;
+    }
+    queue.advanceBy(1000);
+  }
+  if (queue.pending || queue.inFlight || deliveries !== queued.total + 1)
+    throw new Error("Unexpected delivery count");
+  console.log(`Queue probe: ${deliveries} deliveries including 1 retry, 0 evaluations`);
   async function printProgress() {
     const { status, completed, total } = progress.parse(await request(run.statusUrl));
     console.log(`${status} · ${completed}/${total} items complete`);
   }
   await printProgress();
+  // The stage 4.1 batch simulator still owns processing until the worker lands.
   await startFixtureRun(firebase.db, projectId, run.runId);
   await printProgress();
   await finishFixtureRun(firebase.db, projectId, run.runId);

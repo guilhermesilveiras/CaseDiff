@@ -99,13 +99,16 @@ export const progress = runStateSchema
     eligible: z.boolean(),
     historyRunId: id.nullable(),
     plannedCalls: count,
+    tasksPrepared: count.default(0),
     modelCalls: count,
     costMicrosUsd: count.nullable(),
   })
   .strict()
   .refine(
     (value) =>
-      value.total === value.plannedCalls && (!value.eligible || value.status === "FINISHED"),
+      value.total === value.plannedCalls &&
+      (value.tasksPrepared === 0 || value.tasksPrepared === value.total) &&
+      (!value.eligible || value.status === "FINISHED"),
     "Progress is inconsistent with the frozen plan",
   );
 const fraction = z.number().min(0).max(1);

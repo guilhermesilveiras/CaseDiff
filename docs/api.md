@@ -17,6 +17,8 @@ On a machine with Node 22.11, use `npm exec --yes --package=node@24.24.0 -- npm 
 
 Each of `api`, `test:api` and `demo:api` starts its own Firebase emulator session. Run them one at a time. The [HTTP demo](../scripts/api-demo.mjs) signs in an anonymous account, creates a project, imports 24 cases, confirms the same request twice and checks the run ID. It completes the fixture and reads the report and replay over HTTP. Expected results include BLOCK, three of five regressed cases detected and zero model calls.
 
+The [emulator configuration](../firebase.json) includes Auth, Firestore, Functions and Eventarc. Keep ports 9099, 8080, 5001 and 9299 available on loopback. The local trigger watches run creation and prepares dispatch records in Firestore. In `demo:api`, a [controlled queue](queue.md) receives the batch twice and simulates one lost acknowledgment before the simulator starts. The manual `api` command stops at the outbox until the operator runs `api:finish`. The queue has no public HTTP endpoint.
+
 ## Inspect the server
 
 Run `npm run api` in one terminal. The API listens on `127.0.0.1:3000`. Open [GET /openapi.json](http://127.0.0.1:3000/openapi.json) for the OpenAPI 3.1 document. Fastify generates it from the same [Zod schemas](../packages/contracts/src/api.ts) used to check requests and responses.
@@ -60,7 +62,9 @@ $status = "$root/runs/$($run.runId)"
 Invoke-RestMethod -Headers $headers -Uri $status
 ```
 
-The API returns `202 Accepted` and a `Location` header. A new run remains `QUEUED` until the local operator starts it. The [fixture simulator](../apps/api/src/simulator.ts) records `RUNNING` and the started items in one transaction, then saves the final responses and `FINISHED` in a second transaction. Use the same command to resume after an interruption. The [state machine](execution.md) checks the deadline when the command runs. There is no background scheduler or public HTTP endpoint for completing items.
+The API returns `202 Accepted` and a `Location` header. The [dispatcher](dispatcher.md) runs asynchronously in the Functions emulator. Read the status URL until `tasksPrepared` equals `total`. A full Job Listings run should show 48 tasks prepared, zero completed items and zero model calls. The first read can show zero prepared tasks. A new run remains `QUEUED` until the local operator starts it.
+
+The [fixture simulator](../apps/api/src/simulator.ts) records `RUNNING` and the started items in one transaction, then saves the final responses and `FINISHED` in a second transaction. Use the same command to resume after an interruption. The [state machine](execution.md) checks the deadline when the command runs. There is no background scheduler or public HTTP endpoint for completing items.
 
 ```powershell
 npm run api:finish -- $project.projectId $run.runId

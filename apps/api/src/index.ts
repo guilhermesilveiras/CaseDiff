@@ -225,7 +225,7 @@ export async function createApi(firebase: Firebase): Promise<FastifyInstance> {
         run,
         {
           schema: {
-            summary: "Read processing status and usage",
+            summary: "Read dispatch count, processing status and usage",
             params: schema.runPath,
             response: { 200: schema.progress, ...errors },
           },

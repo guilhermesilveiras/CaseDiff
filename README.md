@@ -2,9 +2,11 @@
 
 **Regression testing for AI applications that extract structured data.**
 
-Which test cases should you run when a full evaluation is expensive? How many regressions would that choice miss?
+CaseDiff compares two prompts field by field, selects test cases under a call budget and replays recorded responses to show which regressions a smaller run would miss. Both example suites use synthetic data and run locally without model credentials.
 
-**Stage 4.1 · Execution state machine.** Store private projects and immutable test suites, preview the cases that fit a call limit, track each side of a comparison and replay recorded A/B responses to see which regressions a smaller run would miss. Both examples use synthetic data and run locally without model credentials.
+In the Job Listings example, prompt B improves from **59 to 66 correct fields out of 72**. It also introduces five regressions. A [17-call budget](#what-happens-with-only-17-calls) catches three of them.
+
+**Stage 4.3 · Task queue.** The [local demo](#walk-through-the-api) shows how 48 tasks produce 49 deliveries when an acknowledgment is lost. See the [queue design](docs/queue.md) or [run the queue tests](#development).
 
 ## Try the examples
 
@@ -25,9 +27,23 @@ With Java 21+ on your path, run the local HTTP demo.
 npm run demo:api
 ```
 
-The demo starts the Firebase Auth and Firestore emulators, signs in a temporary user and imports Job Listings. It confirms the same preview twice, checks that both requests return one run ID, and completes the run using recorded replies. The 17-call replay finds **3 of 5** regressed cases. The emulators stop when the command exits.
+The demo starts the Firebase emulators, signs in a temporary user and imports Job Listings. Confirming the same preview twice returns one run ID. The [dispatcher](docs/dispatcher.md) prepares two tasks per case, one for each prompt.
 
-Watch the API report `QUEUED 0/48`, `RUNNING 0/48` and `FINISHED 48/48`. The evaluation still returns BLOCK. Completion counts terminal items, including failures. The verdict describes whether the candidate prompt is safe to release according to the [evaluation rules](docs/evaluation.md).
+```text
+Dispatch: 48 tasks prepared, 0 model calls
+Queue: 48 accepted, 48 duplicates on replay
+Queue probe: 49 deliveries including 1 retry, 0 evaluations
+QUEUED · 0/48 items complete
+RUNNING · 0/48 items complete
+FINISHED · 48/48 items complete
+```
+
+Two different events explain the counts.
+
+- **Repeated publication.** The demo submits the same batch twice. Stable task names let the [queue](docs/queue.md) recognize all 48 duplicates.
+- **Repeated delivery.** One acknowledgment is lost. The queue delivers that task again, bringing the total to 49. The test consumer only acknowledges deliveries, so evaluation progress stays at `0/48`.
+
+The demo then starts the fixture simulator separately. It reaches `FINISHED` when all items have a terminal state, including failures. The [evaluation rules](docs/evaluation.md) still return `BLOCK` because the candidate introduced critical regressions. The emulators stop when the command exits.
 
 For a running server, use `npm run api` and open the [OpenAPI 3.1 contract](http://127.0.0.1:3000/openapi.json). The [API guide](docs/api.md) covers token acquisition, local fixture completion and error responses.
 
@@ -83,28 +99,33 @@ The examples deliberately contain mistakes. One meeting can contain multiple reg
 | --- | --- |
 | `npm run check` | Run lint, build, offline tests and example checks |
 | `npm test` | Build the workspaces and run the offline Vitest suite |
-| `npm run test:api` | Run integration tests with both Firebase emulators, including concurrent confirmations and access across accounts |
+| `npm test -- tests/queue.test.ts` | Test delivery order, rate limits, retries and Firebase Admin requests locally without Java |
+| `npm run test:api` | Test authentication, persistence, Firestore events and recovery from interrupted publication in the Firebase emulators |
+| `npm run demo:api` | Reproduce duplicate publication and a lost acknowledgment, then evaluate the recorded replies |
 | `npm run build` | Compile the TypeScript packages and type-check scripts and tests |
 | `npm run lint` | Check formatting, imports and lint rules with Biome |
 | `npm run examples` | Validate all suite and recording files without scoring them |
 
 The [contracts](packages/contracts/src/index.ts) define the versioned data formats. The [file adapter](packages/adapters/src/index.ts) reads bounded UTF-8 documents. The [evaluation engine](packages/core/src/index.ts) consumes the validated input without touching files, clocks or external services.
 
-## Planned architecture
+## How the local demo works
 
 ```mermaid
 flowchart LR
-    UI["Flutter Web"] -->|"ID token"| API["Fastify API on Cloud Run"]
-    API --> DB[("Firestore")]
+    Demo["Demo script"] -->|"Confirm run"| API["Fastify API"]
+    API -->|"Persist plan and items"| DB[("Firestore")]
     DB -->|"Run created"| Dispatch["Dispatcher function"]
-    Dispatch --> Q["Cloud Tasks"]
-    Q --> Worker["Evaluation function"]
-    Worker -->|"One input per call"| Model["Fixture or Gemini"]
-    Worker -->|"Results and progress"| DB
-    API -->|"Progress and report"| UI
+    Dispatch -->|"Prepare tasks"| Outbox[("Firestore outbox")]
+    Outbox -->|"Read batch"| Publisher["Publisher"]
+    Publisher --> Queue["In-memory queue"]
+    Queue --> Probe["Test consumer"]
+    Demo -->|"After the queue test"| Simulator["Fixture simulator"]
+    Simulator -->|"Save results and progress"| DB
 ```
 
-The TypeScript engine, Fastify API and Firebase emulator workflow run locally. The current simulator completes recorded responses through a local operator command. Dispatch, cloud workers, the web client and live model calls are future work.
+The [publisher](apps/functions/src/dispatcher.ts) reads the outbox after the Firestore transaction commits. Both [queue adapters](packages/adapters/src/queue.ts) implement the same [contract](packages/contracts/src/execution.ts). The demo controls time in memory so it can reproduce retries without waiting. Firebase Admin publication to Cloud Tasks is disabled by default.
+
+The [next milestone](docs/roadmap.md) connects a worker to the queue to process one side of a comparison per task. The [target architecture](docs/architecture.md) also covers Cloud Run, Flutter Web and Gemini.
 
 ## Design documents
 
@@ -115,6 +136,8 @@ The TypeScript engine, Fastify API and Firebase emulator workflow run locally. T
 | [Test selection and replay](docs/selection.md) | How each case earns a slot and how to reproduce the experiment |
 | [API guide](docs/api.md) | How to reproduce an authenticated run, retry a confirmation and read persisted evidence |
 | [Execution state machine](docs/execution.md) | Which events change progress and how duplicate or late results are handled |
+| [Event-driven dispatch](docs/dispatcher.md) | How one creation event produces a durable set of tasks and tolerates redelivery |
+| [Task queue](docs/queue.md) | How to recover from a lost publication response, test retries and control throughput |
 | [MVP scope and evaluation protocol](docs/mvp.md) | What counts as a regression, how selection works and what qualifies for release |
 | [System architecture](docs/architecture.md) | Service boundaries, data model, API, failure handling and access control |
 | [Development roadmap](docs/roadmap.md) | Delivery order, estimates, exit criteria and the first demo |

@@ -2,7 +2,7 @@
 
 [Início](../README.md) · [MVP e regras de avaliação](mvp.md) · [Roadmap](roadmap.md)
 
-**Status da Etapa 4.1** — A [API Fastify](api.md) usa Firebase Auth e Firestore nos emuladores locais. A prévia e a confirmação reutilizam o [planejador](selection.md). A [máquina de estados](execution.md) controla o progresso e os resultados de cada lado. O [motor de comparação](evaluation.md) reconstrói o relatório com a versão original da suíte e as respostas salvas. O simulador local ainda depende de um comando. Fila, workers e implantação na nuvem continuam previstos para etapas posteriores.
+**Status da Etapa 4.3** — A [API Fastify](api.md) persiste o plano confirmado. A criação da execução aciona [dispatchRun](dispatcher.md), que prepara uma tarefa por caso e lado no Firestore. A demonstração publica as tarefas em uma [fila controlável](queue.md) antes de iniciar o simulador da [máquina de estados](execution.md). O adaptador do Firebase Admin está desativado por padrão. Os workers e a implantação na nuvem continuam previstos para etapas posteriores.
 
 ## 1. Visão do sistema
 
@@ -14,8 +14,11 @@ flowchart TB
     Web -->|"HTTPS /api/v1 · token"| API["Cloud Run · Node.js, TypeScript, Fastify"]
     API -->|"Valida proprietário e persiste plano"| DB[("Cloud Firestore")]
     DB -->|"Novo documento de execução"| D["Cloud Function · dispatchRun"]
-    D -->|"Uma tarefa por caso e lado"| Q["Cloud Tasks"]
-    Q -->|"Invocação autenticada"| W["Cloud Function · evaluateSide"]
+    D -->|"Uma tarefa por caso e lado"| O[("Firestore · dispatches")]
+    O --> Pub["publishRunTasks"]
+    Pub -->|"Demonstração e testes"| L["Fila em memória"]
+    Pub -.->|"Firebase Admin"| Q["Cloud Tasks"]
+    Q -.->|"Invocação autenticada"| W["Cloud Function · evaluateSide"]
     W <-->|"Reserva e salva resultado"| DB
     W -->|"Texto, instrução e esquema"| P["Simulador ou Gemini"]
     R["Cloud Function agendada · reconcileRuns"] -->|"Recupera pendências"| DB
@@ -42,20 +45,20 @@ O [Firebase Hosting pode encaminhar HTTPS para o Cloud Run](https://firebase.goo
 | --- | --- |
 | `apps/web` | Flutter, navegação, autenticação e cliente HTTP |
 | `apps/api` | Rotas Fastify, validação de acesso e OpenAPI |
-| `apps/functions` | Gatilhos, consumidores e reconciliação agendada |
-| `packages/core` | Comparação, política de seleção, parecer e replay. Funções puras sem Firebase ou LLM. |
+| `apps/functions` | Gatilho de criação de execuções e persistência das tarefas. Consumidores e reconciliação agendada entram nas próximas etapas. |
+| `packages/core` | Comparação, política de seleção, expansão do plano em tarefas, máquina de estados, parecer e replay. Funções puras sem Firebase ou LLM. |
 | `packages/contracts` | Esquemas JSON versionados, validação de requisições e respostas |
-| `packages/adapters` | Arquivos e inicialização local do Firebase Admin SDK. Fila e Gemini entram nas próximas etapas |
+| `packages/adapters` | Arquivos, inicialização local do Firebase Admin SDK, fila controlável e adaptador do Cloud Tasks |
 | `scripts` | Comandos de avaliação, planejamento, replay e experimento local |
 | `examples` | Suítes sintéticas e respostas congeladas de teste |
 
-Os pacotes locais, a API, os scripts e os exemplos já funcionam. O núcleo recebe valores e devolve resultados. As funções vão compartilhar as regras da API e o Flutter vai consumir o contrato HTTP.
+A API e a função `dispatchRun` compartilham os contratos e a regra que identifica cada item por caso e lado. O núcleo recebe valores e devolve resultados. A função cuida do acesso ao Firestore. O Flutter vai consumir o contrato HTTP.
 
 ## 2. Um ciclo de execução
 
 1. **Preparar.** O servidor valida a suíte. Durante a prévia, calcula o plano e devolve um hash sobre versão, prompts, provedor, parâmetros, histórico, seleção, orçamento e versão da política. A prévia não chama o modelo.
 2. **Confirmar.** O cliente envia a configuração, o hash confirmado e uma chave de idempotência. Após autorizar o usuário, resolver primeiro a chave. Uma repetição idêntica retorna a execução original mesmo que o histórico já tenha mudado. Para uma chave inédita, se o plano mudou, a API devolve conflito e pede nova prévia. A transação verifica novamente a chave e grava a chave, o documento da execução e até 100 itens pequenos, um por caso e lado. Cada item começa em `PENDING`.
-3. **Despachar.** O evento de criação da execução dispara `dispatchRun`. Enfileirar os IDs do projeto, execução, caso e lado. Nunca enviar conteúdo ou gabarito na fila. O despachante pode rodar mais de uma vez.
+3. **Despachar.** O evento de criação da execução dispara `dispatchRun`. A função relê a execução atual e verifica o plano, o prazo e os itens pendentes. Uma transação grava a coleção `dispatches` e o contador `tasksPrepared`. Essa caixa de saída persistente, ou *outbox*, guarda apenas os IDs de projeto, execução e caso, além do lado. Após o commit, `publishRunTasks` valida o lote e chama `enqueue` para cada tarefa. Se a publicação parar no meio, o produtor pode repetir o lote com os mesmos identificadores.
 4. **Reservar.** O worker lê a entrada e a configuração. Antes da geração, em uma transação, exige item `PENDING`, execução ativa, prazo válido e saldo de tentativa. Marca `STARTED`, grava um identificador da tentativa, o prazo e consome uma unidade do orçamento. Se o item já foi reservado ou finalizado, encerra sem chamar o modelo.
 5. **Executar.** Fora da transação, fazer uma única chamada com timeout, sem retentativas automáticas do SDK. Enviar ao modelo somente instruções, esquema e entrada. [Saída estruturada](https://ai.google.dev/gemini-api/docs/structured-output) ajuda a produzir JSON, mas a validação dos fatos usa o gabarito local.
 6. **Concluir.** Aceitar somente a tentativa ativa. Em uma transação, persistir o resultado, metadados e incremento único do progresso. Contar também as saídas válidas. O último item terminal leva a execução a `FINISHED`. Se todos os itens de um plano Full forem válidos, marcar a execução como elegível para histórico e replay. Uma resposta atrasada não altera uma decisão já encerrada.
@@ -65,7 +68,9 @@ Os pacotes locais, a API, os scripts e os exemplos já funcionam. O núcleo rece
 
 **Implementado na Etapa 4.1** — A função pura `transition` recebe o estado da execução, o de um item e um evento. Uma entrega repetida ou uma resposta de outra tentativa preserva o estado atual. A primeira conclusão de cada lado incrementa `completed`. O último lado encerrado leva a execução a `FINISHED`.
 
-O simulador grava o início do lote em uma transação e a conclusão em outra. Ele confere o prazo da execução nas duas fases usando um relógio injetável. Uma execução já vencida na fila pode encerrar todos os itens sem iniciar tentativas. Os IDs determinísticos pertencem ao simulador de respostas imutáveis. A reserva individual sob concorrência, o despacho e a reconciliação periódica ficam para as próximas subetapas.
+O simulador grava o início do lote em uma transação e a conclusão em outra. Ele confere o prazo da execução nas duas fases usando um relógio injetável. Uma execução já vencida na fila pode encerrar todos os itens sem iniciar tentativas. Os IDs determinísticos pertencem ao simulador de respostas imutáveis. A reserva individual sob concorrência, os workers e a reconciliação periódica ficam para as próximas subetapas.
+
+**Implementado na Etapa 4.3** — A fila em memória limita a duas entregas simultâneas e dois inícios por segundo, incluindo novas tentativas. Se faltar confirmação, a primeira repetição aguarda um segundo e a segunda aguarda dois. Após três entregas sem confirmação, a fila local sinaliza `EXHAUSTED`. Esse resultado é do transporte. O item permanece sob responsabilidade da máquina de estados. A confirmação da fila também não consome orçamento. O worker precisará conferir a reserva antes de qualquer chamada ao provedor.
 
 - **Execução** — `QUEUED → RUNNING → FINISHED`. O reconciliador também pode encerrar uma execução que excedeu o prazo. `FINISHED` indica fim do processamento. O parecer de qualidade é calculado separadamente.
 - **Item** — `PENDING → STARTED → RECEIVED | ERROR | UNKNOWN`. Os que expiram ainda em `PENDING` vão para `ERROR`. `RECEIVED` permite saída inválida, identificada pelo avaliador.
@@ -101,6 +106,7 @@ Cada caminho abaixo é relativo a `projects/{projectId}`, salvo o primeiro.
 | `requests/{keyHash}` | requestHash, runId, createdAt | Resolver repetição de pedido por usuário e chave |
 | `runs/{runId}` | versionId, prompts, configurações, preços, plano congelado, status, contadores, assinatura, elegibilidade, prazo e nextCheckAt | Consultar progresso e histórico |
 | `runs/{runId}/items/{itemId}` | caseId, side, status, attemptId, expiresAt, output, usage, latencyMs, errorCode | Reservar tentativa e montar pares |
+| `runs/{runId}/dispatches/{itemId}` | projectId, runId, caseId, side | Preservar a tarefa para repetir a publicação com um identificador estável |
 | `runs/{runId}/replays/{replayId}` | política, semente, orçamento, casos selecionados, métricas e IDs perdidos | Auditar uma simulação |
 
 Um documento global `usageDays/{utcDate}` conta as tentativas reais reservadas no dia UTC para a conta operadora. O mesmo commit que marca um item real como `STARTED` incrementa esse contador. Ao atingir a cota, concluir os itens afetados com `ERROR` e o motivo `DAILY_LIMIT`. Simulação e replay não alteram a cota.
