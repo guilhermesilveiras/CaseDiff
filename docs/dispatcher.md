@@ -10,12 +10,14 @@ Run `npm run demo:api` after `npm ci` with Node 22.12+ or 24 and Java 21+. The [
 
 ```text
 Dispatch: 48 tasks prepared, 0 model calls
+Queue: 48 accepted, 48 duplicates on replay
+Queue probe: 49 deliveries including 1 retry, 0 evaluations
 QUEUED · 0/48 items complete
 RUNNING · 0/48 items complete
 FINISHED · 48/48 items complete
 ```
 
-Only the first line requires the dispatcher. The demo explicitly starts the fixture simulator after checking the handoff. In a manual session, `npm run api:finish` remains the local operator command. Cloud Tasks delivery and asynchronous workers belong to later stages.
+The demo [publishes the outbox to a controlled queue](queue.md) and tests transport before explicitly starting the fixture simulator. In a manual session, `npm run api:finish` remains the local operator command. Deployment and asynchronous workers belong to later stages.
 
 ## How the event travels
 
@@ -45,7 +47,7 @@ The two branches can finish in either order. A client that reads immediately aft
 2. [dispatchRun](../apps/functions/src/index.ts) subscribes to `onDocumentCreated` at `projects/{projectId}/runs/{runId}`. Updating progress or creating child documents cannot retrigger that subscription.
 3. [The handler](../apps/functions/src/dispatcher.ts) re-reads the run. A delayed notification may refer to a run that is already processing, expired or gone. The handler verifies the call limit and checks the identities and states of the stored items against the selection.
 4. [A pure function](../packages/core/src/dispatcher.ts) expands each selected case into exactly two tasks. This is a fan-out. A 17-call budget fits eight pairs, so the dispatcher prepares 16 tasks. It never selects cases again.
-5. One transaction creates the task descriptions in `runs/{runId}/dispatches/{caseId}-{side}` and updates `tasksPrepared`. These records form an outbox, a durable handoff that the queue integration can read later.
+5. One transaction creates the task descriptions in `runs/{runId}/dispatches/{caseId}-{side}` and updates `tasksPrepared`. These records form an outbox. After commit, `publishRunTasks` can read and submit the batch even if the original event has already been handled.
 
 Each dispatch document has exactly four fields. The [strict schema](../packages/contracts/src/execution.ts) rejects extra fields such as input text, prompts, expected values, outputs and user identity.
 

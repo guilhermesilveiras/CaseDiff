@@ -17,7 +17,7 @@ On a machine with Node 22.11, use `npm exec --yes --package=node@24.24.0 -- npm 
 
 Each of `api`, `test:api` and `demo:api` starts its own Firebase emulator session. Run them one at a time. The [HTTP demo](../scripts/api-demo.mjs) signs in an anonymous account, creates a project, imports 24 cases, confirms the same request twice and checks the run ID. It completes the fixture and reads the report and replay over HTTP. Expected results include BLOCK, three of five regressed cases detected and zero model calls.
 
-The [emulator configuration](../firebase.json) includes Auth, Firestore, Functions and Eventarc. Keep ports 9099, 8080, 5001 and 9299 available on loopback. The local trigger watches run creation and prepares dispatch records in Firestore.
+The [emulator configuration](../firebase.json) includes Auth, Firestore, Functions and Eventarc. Keep ports 9099, 8080, 5001 and 9299 available on loopback. The local trigger watches run creation and prepares dispatch records in Firestore. In `demo:api`, a [controlled queue](queue.md) receives the batch twice and simulates one lost acknowledgment before the simulator starts. The manual `api` command stops at the outbox until the operator runs `api:finish`. The queue has no public HTTP endpoint.
 
 ## Inspect the server
 

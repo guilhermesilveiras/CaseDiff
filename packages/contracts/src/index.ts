@@ -7,6 +7,7 @@ export {
   type RunState,
   runStateSchema,
   sides,
+  type TaskQueue,
 } from "./execution.js";
 export { type Fixture, fixtureSchema, type Recordings, recordingsSchema } from "./recordings.js";
 export {

@@ -1,9 +1,10 @@
 import { loadFixture } from "@casediff/adapters";
 import { connectLocal, Timestamp } from "@casediff/adapters/firebase";
+import { ControlledTaskQueue } from "@casediff/adapters/queue";
 import { createApi, finishFixtureRun, startFixtureRun } from "@casediff/api";
 import { dispatchTaskSchema } from "@casediff/contracts";
 import { evaluate, itemId } from "@casediff/core";
-import { dispatchCreatedRun } from "@casediff/functions/dispatcher";
+import { dispatchCreatedRun, publishRunTasks } from "@casediff/functions/dispatcher";
 import { afterAll, beforeAll, expect, it } from "vitest";
 
 const firebase = connectLocal();
@@ -121,6 +122,12 @@ it("automatically dispatches the frozen selection after confirmation and dedupli
   expect(await Promise.all([retry(), retry()])).toEqual(["DUPLICATE", "DUPLICATE"]);
   const reread = await outbox.get();
   expect(reread.docs.map((d) => d.updateTime)).toEqual(tasks.docs.map((d) => d.updateTime));
+  const queue = new ControlledTaskQueue();
+  const publish = () => publishRunTasks(firebase.db, { projectId, runId }, queue);
+  expect(await publish()).toEqual({ enqueued: 16, duplicates: 0 });
+  expect(await publish()).toEqual({ enqueued: 0, duplicates: 16 });
+  expect(queue.pending).toBe(16);
+  expect(await request(`${path}/runs/${runId}`, 200)).toEqual(current);
 }, 60000);
 
 // Live triggers see an expired run. The injected clock lets these tests control redelivery.
@@ -178,6 +185,48 @@ it("leaves no partial outbox when a stored item disagrees with the plan", async 
   expect(await deliver()).toBe("INVALID");
   expect((await ref.collection("dispatches").get()).empty).toBe(true);
   expect((await ref.get()).get("tasksPrepared")).toBe(0);
+}, 30000);
+
+it("replays publication after an ambiguous failure even if processing has started", async () => {
+  const { ref, id, deliver } = await controlledDispatch();
+  const queue = new ControlledTaskQueue();
+  const publish = () => publishRunTasks(firebase.db, id, queue, () => 999);
+  expect(await publish()).toBeNull();
+  await deliver();
+  const droppedResponse = publishRunTasks(
+    firebase.db,
+    id,
+    {
+      async enqueue(task) {
+        const result = await queue.enqueue(task);
+        if (queue.pending === 3) throw new Error("Lost response");
+        return result;
+      },
+    },
+    () => 999,
+  );
+  await expect(droppedResponse).rejects.toThrow("Lost response");
+  expect(queue.pending).toBe(3);
+  await ref.update({ status: "RUNNING" });
+  expect(await publish()).toEqual({ enqueued: 5, duplicates: 3 });
+  expect(queue.pending).toBe(8);
+  expect(await publishRunTasks(firebase.db, id, queue, () => 1000)).toBeNull();
+  await ref.update({ status: "FINISHED", completed: 8 });
+  expect(await publish()).toBeNull();
+}, 30000);
+
+it("validates the entire outbox before publishing even the first task", async () => {
+  const { ref, id, deliver } = await controlledDispatch();
+  await deliver();
+  const queue = new ControlledTaskQueue();
+  const publish = () => publishRunTasks(firebase.db, id, queue, () => 999);
+  const last = (await ref.collection("dispatches").get()).docs.at(-1);
+  if (!last) throw new Error("Missing dispatch");
+  await last.ref.update({ projectId: "unrelated" });
+  await expect(publish()).rejects.toThrow(/outbox/i);
+  await last.ref.delete();
+  await expect(publish()).rejects.toThrow(/outbox/i);
+  expect(queue.pending).toBe(0);
 }, 30000);
 
 it("isolates owners on every nested route and denies direct client access", async () => {
@@ -457,6 +506,12 @@ it("handles 100 items and reconstructs the report from a second server instance"
     .poll(async () => (await run.get()).get("tasksPrepared"), { timeout: 20000, interval: 300 })
     .toBe(100);
   expect((await run.collection("dispatches").get()).size).toBe(100);
+  const queue = new ControlledTaskQueue();
+  expect(await publishRunTasks(firebase.db, { projectId, runId }, queue)).toEqual({
+    enqueued: 100,
+    duplicates: 0,
+  });
+  expect(queue.pending).toBe(100);
   await finishFixtureRun(firebase.db, projectId, runId);
   await finishFixtureRun(firebase.db, projectId, runId);
   expect(await request(`${path}/runs/${runId}`, 200)).toMatchObject({
