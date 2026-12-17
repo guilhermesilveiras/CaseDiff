@@ -10,6 +10,7 @@
     { "path": "packages/contracts" },
     { "path": "packages/adapters" },
     { "path": "packages/core" },
-    { "path": "apps/api" }
+    { "path": "apps/api" },
+    { "path": "apps/functions" }
   ]
 }

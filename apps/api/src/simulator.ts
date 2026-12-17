@@ -1,14 +1,15 @@
 import { type Firestore, Timestamp } from "@casediff/adapters/firebase";
-import { itemStateSchema, recordingsSchema, runStateSchema } from "@casediff/contracts";
+import { itemStateSchema, recordingsSchema, runStateSchema, sides } from "@casediff/contracts";
 import { plan as planSchema, versionPath } from "@casediff/contracts/api";
 import {
   type ExecutionEvent,
   type History,
   historyFromReport,
   type ItemResponse,
+  itemId,
   transition,
 } from "@casediff/core";
-import { historyRef, score, sides } from "./runs.js";
+import { historyRef, score } from "./runs.js";
 import { ApiError, digest, readVersion } from "./storage.js";
 
 type Clock = () => number;
@@ -48,7 +49,7 @@ async function applyPhase(
 
     const { docs } = await tx.get(run.collection("items"));
     const expected = new Set(
-      plan.selected.flatMap(({ caseId }) => sides.map((side) => `${caseId}-${side}`)),
+      plan.selected.flatMap(({ caseId }) => sides.map((side) => itemId({ caseId, side }))),
     );
     if (docs.length !== state.total || expected.size !== state.total || state.completed !== 0)
       throw new ApiError(409, "INCONSISTENT_FIXTURE");
@@ -58,7 +59,7 @@ async function applyPhase(
       const attemptId = digest(["fixture", run.path, doc.id]);
       if (
         !expected.has(doc.id) ||
-        doc.id !== `${item.caseId}-${item.side}` ||
+        doc.id !== itemId(item) ||
         item.status !== expectedStatus ||
         (item.status === "STARTED" && item.attemptId !== attemptId)
       )
@@ -121,7 +122,7 @@ export async function finishFixtureRun(
   const eligible = plan.strategy === "full" && report.summary.comparablePairs === plan.totalCases;
   const responses = new Map<string, ItemResponse>();
   for (const pair of pairs) {
-    for (const side of sides) responses.set(`${pair.caseId}-${side}`, pair[side]);
+    for (const side of sides) responses.set(itemId({ caseId: pair.caseId, side }), pair[side]);
   }
   await applyPhase(refs, clock, {
     responses,

@@ -24,7 +24,12 @@ export const runStateSchema = z
     }
   }, "Progress is inconsistent with run status");
 
-const identity = { caseId: id, side: z.enum(["a", "b"]) };
+export const sides = ["a", "b"] as const;
+const identity = { caseId: id, side: z.enum(sides) };
+
+// Only routing fields cross the dispatch boundary.
+export const dispatchTaskSchema = z.strictObject({ projectId: id, runId: id, ...identity });
+export type DispatchTask = z.infer<typeof dispatchTaskSchema>;
 // Stage 3 terminal records predate attempt IDs. New completions keep the active ID.
 const terminal = { ...identity, attemptId: id.optional() };
 export const itemStateSchema = z.discriminatedUnion("status", [

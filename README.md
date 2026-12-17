@@ -4,7 +4,7 @@
 
 Which test cases should you run when a full evaluation is expensive? How many regressions would that choice miss?
 
-**Stage 4.1 · Execution state machine.** Store private projects and immutable test suites, preview the cases that fit a call limit, track each side of a comparison and replay recorded A/B responses to see which regressions a smaller run would miss. Both examples use synthetic data and run locally without model credentials.
+**Stage 4.2 · Event-driven dispatch.** Preview the cases that fit a call limit, confirm a run and track each side of a comparison. A Firestore creation event automatically prepares one task per selected case and prompt. Replay recorded A/B responses to see which regressions a smaller run would miss. Both examples use synthetic data and run locally without model credentials.
 
 ## Try the examples
 
@@ -25,7 +25,7 @@ With Java 21+ on your path, run the local HTTP demo.
 npm run demo:api
 ```
 
-The demo starts the Firebase Auth and Firestore emulators, signs in a temporary user and imports Job Listings. It confirms the same preview twice, checks that both requests return one run ID, and completes the run using recorded replies. The 17-call replay finds **3 of 5** regressed cases. The emulators stop when the command exits.
+The demo starts the Firebase emulators, signs in a temporary user and imports Job Listings. It confirms the same preview twice, checks that both requests return one run ID and waits for the [dispatcher](docs/dispatcher.md) to prepare 48 tasks. The simulator then completes the run using recorded replies. The 17-call replay finds **3 of 5** regressed cases. The emulators stop when the command exits.
 
 Watch the API report `QUEUED 0/48`, `RUNNING 0/48` and `FINISHED 48/48`. The evaluation still returns BLOCK. Completion counts terminal items, including failures. The verdict describes whether the candidate prompt is safe to release according to the [evaluation rules](docs/evaluation.md).
 
@@ -83,7 +83,7 @@ The examples deliberately contain mistakes. One meeting can contain multiple reg
 | --- | --- |
 | `npm run check` | Run lint, build, offline tests and example checks |
 | `npm test` | Build the workspaces and run the offline Vitest suite |
-| `npm run test:api` | Run integration tests with both Firebase emulators, including concurrent confirmations and access across accounts |
+| `npm run test:api` | Test authentication, persistence and Firestore event delivery through the Firebase emulators |
 | `npm run build` | Compile the TypeScript packages and type-check scripts and tests |
 | `npm run lint` | Check formatting, imports and lint rules with Biome |
 | `npm run examples` | Validate all suite and recording files without scoring them |
@@ -97,14 +97,15 @@ flowchart LR
     UI["Flutter Web"] -->|"ID token"| API["Fastify API on Cloud Run"]
     API --> DB[("Firestore")]
     DB -->|"Run created"| Dispatch["Dispatcher function"]
-    Dispatch --> Q["Cloud Tasks"]
+    Dispatch --> Outbox[("Firestore dispatches")]
+    Outbox -.-> Q["Cloud Tasks"]
     Q --> Worker["Evaluation function"]
     Worker -->|"One input per call"| Model["Fixture or Gemini"]
     Worker -->|"Results and progress"| DB
     API -->|"Progress and report"| UI
 ```
 
-The TypeScript engine, Fastify API and Firebase emulator workflow run locally. The current simulator completes recorded responses through a local operator command. Dispatch, cloud workers, the web client and live model calls are future work.
+The TypeScript engine, Fastify API and Firestore trigger run locally. The dispatcher stores task descriptions in Firestore. The simulator still needs a local operator command to complete the recorded responses. Cloud Tasks delivery, workers, the web client and live model calls are future work.
 
 ## Design documents
 
@@ -115,6 +116,7 @@ The TypeScript engine, Fastify API and Firebase emulator workflow run locally. T
 | [Test selection and replay](docs/selection.md) | How each case earns a slot and how to reproduce the experiment |
 | [API guide](docs/api.md) | How to reproduce an authenticated run, retry a confirmation and read persisted evidence |
 | [Execution state machine](docs/execution.md) | Which events change progress and how duplicate or late results are handled |
+| [Event-driven dispatch](docs/dispatcher.md) | How one creation event produces a durable set of tasks and tolerates redelivery |
 | [MVP scope and evaluation protocol](docs/mvp.md) | What counts as a regression, how selection works and what qualifies for release |
 | [System architecture](docs/architecture.md) | Service boundaries, data model, API, failure handling and access control |
 | [Development roadmap](docs/roadmap.md) | Delivery order, estimates, exit criteria and the first demo |

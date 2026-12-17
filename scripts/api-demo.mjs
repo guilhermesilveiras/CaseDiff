@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { loadFixture } from "@casediff/adapters";
 import { connectLocal } from "@casediff/adapters/firebase";
 import { createApi, finishFixtureRun, startFixtureRun } from "@casediff/api";
@@ -44,6 +45,15 @@ async function main() {
   const run = await confirm();
   if ((await confirm()).runId !== run.runId) throw new Error("Duplicate run");
   console.log(`Confirmed twice: one run ${run.runId}`);
+  // A 202 receipt can arrive before the creation event reaches the dispatcher.
+  const timeout = Date.now() + 45_000;
+  let queued = progress.parse(await request(run.statusUrl));
+  while (queued.tasksPrepared !== queued.total) {
+    if (Date.now() >= timeout) throw new Error("Timed out waiting for the dispatchRun trigger");
+    await delay(300);
+    queued = progress.parse(await request(run.statusUrl));
+  }
+  console.log(`Dispatch: ${queued.tasksPrepared} tasks prepared, ${queued.modelCalls} model calls`);
   async function printProgress() {
     const { status, completed, total } = progress.parse(await request(run.statusUrl));
     console.log(`${status} · ${completed}/${total} items complete`);
